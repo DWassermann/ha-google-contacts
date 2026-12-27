@@ -22,7 +22,8 @@ from .conftest import CONNECTIONS
 @pytest.mark.parametrize(
     ("scope", "status", "result_type", "reason"),
     [
-        (" ".join(OAUTH2_SCOPES), 200, "create_entry", None),
+        (" ".join(OAUTH2_SCOPES), 200, "form", None),
+        (" ".join(OAUTH2_SCOPES), 500, "abort", "cannot_connect"),
         ("openid email", 200, "abort", "missing_contacts_permission"),
         (" ".join(OAUTH2_SCOPES), 403, "abort", "api_disabled"),
     ],
@@ -63,6 +64,18 @@ async def test_flow(
     await hass.async_block_till_done()
     assert result["type"] == result_type
     assert result.get("reason") == reason
+    if reason:
+        return
+    # Whose account is it? Then the page can show a name instead of an email address.
+    assert result["step_id"] == "account"
+    assert result["description_placeholders"] == {"account": "jane@example.com"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"person": "person.jane", "geocode": False}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] == "create_entry"
+    assert result["title"] == "jane@example.com"
+    assert result["options"] == {"person": "person.jane", "geocode": False}
 
 
 async def test_options(hass, aioclient_mock, make_entry):
@@ -96,3 +109,54 @@ async def test_reuses_calendar_client(hass):
     )
     assert result["type"] == "external"
     assert "client_id=calendar-client" in result["url"]
+
+
+@pytest.mark.parametrize(
+    ("sub", "reason"), [("jane", "reauth_successful"), ("eve", "wrong_account")]
+)
+@pytest.mark.usefixtures("current_request_with_host")
+async def test_sign_in_again(
+    hass, hass_client_no_auth, aioclient_mock, make_entry, sub, reason
+):
+    entry = make_entry("jane")
+    aioclient_mock.get(CONNECTIONS, json={"nextSyncToken": "s"})
+    aioclient_mock.get("https://people.googleapis.com/v1/contactGroups", json={})
+    entry.async_start_reauth(hass)
+    await hass.async_block_till_done()
+    [flow] = hass.config_entries.flow.async_progress()
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {})
+    state = config_entry_oauth2_flow._encode_jwt(
+        hass,
+        {
+            "flow_id": result["flow_id"],
+            "redirect_uri": "https://example.com/auth/external/callback",
+        },
+    )
+    client = await hass_client_no_auth()
+    await client.get(f"/auth/external/callback?code=abcd&state={state}")
+    aioclient_mock.post(
+        OAUTH2_TOKEN,
+        json={
+            "access_token": "new",
+            "refresh_token": "r",
+            "expires_in": 3600,
+            "scope": " ".join(OAUTH2_SCOPES),
+            "token_type": "Bearer",
+        },
+    )
+    aioclient_mock.get(USERINFO_URL, json={"sub": sub, "email": "x@example.com"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"])
+    await hass.async_block_till_done()
+    assert result["reason"] == reason
+    assert (entry.data["token"]["access_token"] == "new") is (sub == "jane")
+
+
+async def test_description_placeholders(hass):
+    from custom_components.google_contacts_sync.application_credentials import (
+        async_get_description_placeholders,
+    )
+
+    links = await async_get_description_placeholders(hass)
+    assert all(
+        v.startswith("https://console.cloud.google.com/") for v in links.values()
+    )

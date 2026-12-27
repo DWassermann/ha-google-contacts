@@ -44,7 +44,7 @@ class Google:
             name["displayName"] = (
                 f"{name.get('givenName', '')} {name.get('familyName', '')}".strip()
             )
-        for field, values in person.items():
+        for values in list(person.values()):
             if isinstance(values, list):
                 for i, value in enumerate(values):
                     value["metadata"] = {
@@ -358,7 +358,10 @@ async def test_merge_never_loses_contacts(hass, ws, google):
     assert len(google.people) == 2
     assert await ws("merge", ids=[one, one], seen=seen) == "failed"
     assert found["accounts"] == []
-    assert await ws("ignore", key="keep:x:1") is None
+    pair = "|".join(sorted((one, two)))
+    assert await ws("ignore", key=f"keep:{pair}:{'0' * 16}") is None
+    assert await ws("ignore", key=f"keep:people/x|people/y:{'0' * 16}") == "failed"
+    assert await ws("dismiss", ids=["people/x", "people/y"]) == "failed"
     assert await ws("ignore", key="other") == "invalid_format"
     await ws("dismiss", ids=[one, two])
     assert (await ws("suggestions"))["duplicates"] == []
@@ -387,3 +390,69 @@ async def test_delete_photo_permission(hass, ws, google, hass_admin_user):
     hass.states.async_set("person.jane", "home", {"user_id": hass_admin_user.id})
     hass.config_entries.async_update_entry(ws.entry, options={"person": "person.jane"})
     assert await ws("delete", contact_id=other) is None
+
+
+async def test_what_is_refused(hass, ws, google):
+    contact_id = google.add("Erika Muster")
+    assert await ws("save", changes={}) == "failed"
+    assert await ws("photo", contact_id=contact_id) == "failed"
+    assert await ws("photo", contact_id=contact_id, data="not base64!") == "failed"
+    other = {"entry_id": "other", "contact_id": contact_id}
+    assert await ws("photo", contact_id=contact_id, **{"from": other}) == "failed"
+    source = {"entry_id": ws.entry.entry_id, "contact_id": contact_id}
+    assert await ws("photo", contact_id=contact_id, **{"from": source}) == "failed"
+    assert await ws("undo", backup_id="unknown") == "failed"
+    writes = [call for call in google.log if call[0] != "GET"]
+    assert writes == []
+
+
+async def test_saving_the_same_writes_nothing(hass, ws, google):
+    contact_id = google.add("Erika Muster")
+    assert await ws("save", contact_id=contact_id, changes={"given_name": "Erika"}) == {
+        "contact_id": contact_id
+    }
+    assert not [call for call in google.log if call[0] == "PATCH"]
+
+
+async def test_changed_somewhere_else(hass, ws, google):
+    contact_id = google.add("Erika Muster")
+    await ws("suggestions")
+    google.people[contact_id]["names"][0]["givenName"] = "Erica"
+    google.touch(google.people[contact_id])
+    answer = await ws(
+        "save", contact_id=contact_id, seen="t0", changes={"given_name": "E"}
+    )
+    assert answer == "changed_meanwhile"
+    assert await names(hass) == ["Erica Muster"]
+
+
+async def test_contact_from_another_account(hass, ws, google):
+    """What the page sends to take over a contact that only another account has."""
+    saved = await ws(
+        "save",
+        changes={
+            "given_name": "Erika",
+            "family_name": "Muster",
+            "company": "Beispiel",
+            "birthday": "1980-02-03",
+            "phones": [{"value": "0171 1234567", "type": "mobile"}],
+            "emails": [{"value": "e@example.com", "type": ""}],
+            "links": [{"value": "https://example.com", "type": ""}],
+            "addresses": [
+                {
+                    "value": "Weg 1, 12345 Ort",
+                    "street": "Weg 1",
+                    "extended": "",
+                    "postal_code": "12345",
+                    "city": "Ort",
+                    "country": "",
+                    "type": "home",
+                }
+            ],
+        },
+    )
+    [copy_] = google.people.values()
+    assert copy_["resourceName"] == saved["contact_id"]
+    assert copy_["addresses"][0]["city"] == "Ort"
+    assert copy_["phoneNumbers"][0]["value"] == "0171 1234567"
+    assert copy_["birthdays"][0]["date"]["year"] == 1980

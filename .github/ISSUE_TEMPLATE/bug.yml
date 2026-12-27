@@ -1,0 +1,32 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please **don't include real contacts, tokens or client secrets**. For a security
+        problem, use the Security tab instead.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of Google Contacts Sync and Home Assistant
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: details
+    attributes:
+      label: Log and diagnostics
+      description: The diagnostics download contains only numbers. Check log lines before you paste them.
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you send it
+      options:
+        - label: There are no personal data or secrets in this report
+          required: true

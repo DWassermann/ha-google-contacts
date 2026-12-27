@@ -35,6 +35,18 @@
       "reauth_confirm": {
         "title": "Sign in again",
         "description": "Google no longer accepts the sign-in. Sign in again with the same account."
+      },
+      "account": {
+        "title": "Whose account is this?",
+        "description": "Choose the person {account} belongs to. The contacts page then shows their name and picture, and they can edit these contacts without being an administrator.",
+        "data": {
+          "person": "Person",
+          "geocode": "Look up addresses for maps"
+        },
+        "data_description": {
+          "person": "Whose contacts these are.",
+          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent."
+        }
       }
     }
   },

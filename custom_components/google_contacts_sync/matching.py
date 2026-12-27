@@ -45,6 +45,16 @@ def _person_words(contact: dict[str, Any]) -> frozenset[str]:
     return name_words(f"{contact['given_name']} {contact['family_name']}")
 
 
+def _full_names(contact: dict[str, Any]) -> set[frozenset[str]]:
+    """Return every full name the person goes by, such as "Bill Doe" for William Doe."""
+    names = {
+        _person_words(contact),
+        *(name_words(alias) for alias in contact["aliases"]),
+        *(name_words(f"{a} {contact['family_name']}") for a in contact["aliases"]),
+    }
+    return {name for name in names if len(name) > 1}
+
+
 def _different_birthdays(one: dict[str, Any], two: dict[str, Any]) -> bool:
     if not one["birthday"] or not two["birthday"]:
         return False
@@ -70,12 +80,13 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
 
     first, second = _person_words(one), _person_words(two)
     shared = "phone" in reasons or "email" in reasons
-    if first and first == second:
+    full = bool(_full_names(one) & _full_names(two))
+    if full or (first and first == second):
         reasons.insert(0, "name")
-        if shared or (len(first) > 1 and "birthday" in reasons):
+        if shared or (full and "birthday" in reasons):
             return SURE, reasons
         # The same full name alone is a good hint, the same first name alone is none.
-        return (LIKELY, reasons) if len(first) > 1 else (0, [])
+        return (LIKELY, reasons) if full else (0, [])
     if not shared:
         return 0, []
     if not first or not second:
@@ -99,8 +110,8 @@ def _candidates(contacts: list[dict[str, Any]]) -> set[tuple[int, int]]:
                 buckets["phone", digits[-7:]].add(i)
         for email in contact["emails"]:
             buckets["email", email["value"].casefold()].add(i)
-        if len(words := _person_words(contact)) > 1:
-            buckets["name", words].add(i)
+        for name in _full_names(contact):
+            buckets["name", name].add(i)
     return {
         pair
         for members in buckets.values()

@@ -1,0 +1,33 @@
+name: Release guard
+
+# Someone published a release by hand: take it back if its commit is not on main.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Only from main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor "refs/tags/$TAG" origin/main; then
+            gh release edit "$TAG" --draft
+            echo "::error::$TAG is not on main, so the release is a draft again"
+            exit 1
+          fi

@@ -30,7 +30,7 @@ def async_register(hass: HomeAssistant) -> None:
             text = " ".join(
                 [
                     contact["name"],
-                    contact["nickname"],
+                    *contact["aliases"],
                     contact["company"],
                     *contact["labels"],
                     *(

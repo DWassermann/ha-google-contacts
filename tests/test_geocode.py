@@ -109,3 +109,32 @@ async def test_locate(hass, aioclient_mock, hass_ws_client, make_entry):
     assert (await locate())["result"]["position"] == [48.0, 10.0]
     assert (await locate())["result"]["position"] == [48.0, 10.0]
     assert aioclient_mock.call_count == 1
+
+
+async def test_failure_cache_limit_and_stop(hass, aioclient_mock, monkeypatch):
+    from custom_components.google_contacts_sync import geocode
+    from custom_components.google_contacts_sync.geocode import URL, Geocoder
+
+    monkeypatch.setattr(geocode, "MAX_PLACES", 2)
+    geocoder = Geocoder(hass)
+    aioclient_mock.get(URL, status=500)
+    geocoder.async_queue(["A 1", "B 2"])
+    await hass.async_block_till_done(wait_background_tasks=True)
+    # The rest waits for the next update, and nothing counts as not found.
+    assert aioclient_mock.call_count == 1
+    assert not geocoder.is_unknown("A 1")
+
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(URL, json=[])
+    geocoder.async_queue(["A 1", "B 2", "C 3"])
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert geocoder.is_unknown("C 3")
+    assert list(geocoder._places) == ["B 2", "C 3"]
+    assert await geocoder.async_locate("C 3") is None
+    agent = aioclient_mock.mock_calls[0][3]["User-Agent"]
+    assert "github.com/DWassermann/ha-google-contacts" in agent
+
+    geocoder.async_queue(["D 4"])
+    geocoder.async_stop()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert geocoder.get("D 4") is None

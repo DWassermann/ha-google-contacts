@@ -131,6 +131,13 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
             *([{"value": changes["nickname"]}] if changes["nickname"] else []),
             *more,
         ]
+    if "aliases" in changes:
+        before = {n.get("value"): n for n in old.get("nicknames", [])}
+        body["nicknames"] = [
+            before.get(alias, {"value": alias})
+            for alias in dict.fromkeys(a.strip() for a in changes["aliases"])
+            if alias
+        ]
     if "note" in changes:
         body["biographies"] = (
             [{"value": changes["note"], "contentType": "TEXT_PLAIN"}]

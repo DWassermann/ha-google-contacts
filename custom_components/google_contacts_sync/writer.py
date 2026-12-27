@@ -6,7 +6,7 @@ import base64
 from typing import Any
 from uuid import uuid4
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -153,6 +153,12 @@ class Writer:
                 else self._api.async_delete_photo(contact_id)
             )
             self._coordinator.async_apply({contact_id: person})
+
+    @callback
+    def check_own(self, ids: list[str]) -> None:
+        """Make sure that at least one of the contacts is in this account."""
+        if not any(i in self._coordinator.data for i in ids):
+            raise HomeAssistantError("None of the contacts is in this account")
 
     async def async_photo_of(self, contact_id: str) -> bytes:
         """Return the photo of a contact in this account."""

@@ -49,6 +49,8 @@ class ConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     """Handle the sign-in."""
 
     DOMAIN = DOMAIN
+    _title: str
+    _data: dict[str, Any]
 
     @property
     def logger(self) -> logging.Logger:
@@ -101,7 +103,22 @@ class ConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
                 self._get_reauth_entry(), data=data
             )
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(title=user["email"], data=data)
+        self._title, self._data = user["email"], data
+        return await self.async_step_account()
+
+    async def async_step_account(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask whose account it is, so that the page can show a name and a face."""
+        if user_input is None:
+            return self.async_show_form(
+                step_id="account",
+                data_schema=OPTIONS_SCHEMA,
+                description_placeholders={"account": self._title},
+            )
+        return self.async_create_entry(
+            title=self._title, data=self._data, options=user_input
+        )
 
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]

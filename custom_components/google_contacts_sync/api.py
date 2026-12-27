@@ -13,6 +13,8 @@ from aiohttp import ClientError, ClientSession
 
 from .const import PEOPLE_API
 
+MAX_PHOTO_DOWNLOAD = 10_000_000
+
 PERSON_FIELDS = ",".join(
     (
         "addresses",
@@ -236,12 +238,22 @@ class PeopleApi:
         return result["person"]
 
     async def async_download_photo(self, url: str) -> bytes:
-        """Download a contact photo, large enough to be used again."""
+        """Download a contact photo, large enough to be used again.
+
+        The address is public, so the access token is not sent along.
+        """
+        if not url.startswith("https://"):
+            raise ApiError("The photo has no secure address")
         url = re.sub(r"=[^=/]*$", "", url) + "=s720"
         try:
             async with asyncio.timeout(60):
                 async with self._session.get(url) as resp:
                     resp.raise_for_status()
-                    return await resp.read()
+                    photo = bytearray()
+                    async for chunk in resp.content.iter_chunked(65536):
+                        photo += chunk
+                        if len(photo) > MAX_PHOTO_DOWNLOAD:
+                            raise ApiError("The photo is too large")
+                    return bytes(photo)
         except (ClientError, TimeoutError) as err:
             raise ApiError("The photo could not be downloaded") from err
