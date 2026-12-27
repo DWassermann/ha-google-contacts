@@ -300,9 +300,9 @@ class ContactsPanel extends HTMLElement {
       <span class="lab">${this.tx("birthday")}</span><div class="three f"><select name="bd" aria-label="${this.tx("day")}"><option value="">${this.tx("day")}</option>${[...Array(31)].map((_, i) => `<option${b && +b.slice(-2) === i + 1 ? " selected" : ""}>${i + 1}</option>`).join("")}</select><select name="bm" aria-label="${this.tx("month")}"><option value="">${this.tx("month")}</option>${[...Array(12)].map((_, i) => `<option value="${i + 1}"${b && +b.slice(-5, -3) === i + 1 ? " selected" : ""}>${esc(new Date(2000, i, 1).toLocaleDateString(this._h.language, { month: "long" }))}</option>`).join("")}</select><input name="by" inputmode="numeric" maxlength="4" placeholder="${this.tx("year")}" aria-label="${this.tx("year")}" value="${y}"></div><p class="age"></p><button class="more" data-a="noBday">${icon("close")}${this.tx("noBirthday")}</button>
       ${f("nickname")}<div class="two">${f("company")}${f("job_title")}</div><label class="f"><span>${this.tx("note")}</span><textarea name="note">${esc(c.note || "")}</textarea></label></div>`;
     const box = this.$pane.querySelector(".in"), age = () => { const d = this._bday(), e = box.querySelector(".age"); e.textContent = d ? this.date(d) : d === "" ? "" : this.tx("noYear"); box.querySelector("[data-a=noBday]").hidden = d === ""; };
-    box.onfocusin = (e) => {
+    box.addEventListener("focusin", (e) => {
       const r = e.target.closest("[data-v=relations]"); if (r) { if (e.target.tagName === "INPUT") this._hints(r); } else box.querySelectorAll(".hints").forEach((h) => { h.innerHTML = ""; });
-    };
+    });
     box.onkeydown = (e) => {
       const r = e.target.closest("[data-v=relations]"), l = r ? [...r.querySelectorAll(".hint")] : []; if (!l.length) return;
       if (e.key === "Escape") { r.querySelector(".hints").innerHTML = ""; return; }
