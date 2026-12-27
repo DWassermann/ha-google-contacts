@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import unicodedata
 from collections import defaultdict
@@ -170,3 +172,93 @@ def photo_suggestions(contacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     }
                 )
     return result
+
+
+_COUNTRIES = {"de", "deutschland", "germany"}
+
+
+def _address_words(address: str) -> frozenset[str]:
+    text = re.sub(r"str(asse|aße|\.)", "str ", address.casefold().replace("ß", "ss"))
+    text = re.sub(r"(?<=[^\W\d_])str\b", " str", text)
+    return name_words(text) - _COUNTRIES
+
+
+def _same_address(one: str, two: str) -> bool:
+    first, second = _address_words(one), _address_words(two)
+    return first <= second or second <= first
+
+
+def missing_from(contact: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
+    """Return what other knows about the person that contact does not.
+
+    Notes and labels are left out: they are personal to whoever wrote them.
+    """
+    result: dict[str, Any] = {}
+    for field, same in (
+        ("phones", same_phone),
+        ("emails", lambda a, b: a.casefold() == b.casefold()),
+        ("addresses", _same_address),
+    ):
+        have = [v["value"] for v in contact[field]]
+        new = []
+        for value in other[field]:
+            if not any(h == value["value"] or same(h, value["value"]) for h in have):
+                have.append(value["value"])
+                new.append({"value": value["value"], "type": value["type"]})
+        if new:
+            result[field] = new
+    if other["birthday"] and (
+        not contact["birthday"]
+        or (contact["birthday"][0] == "-" and other["birthday"][0] != "-")
+    ):
+        result["birthday"] = other["birthday"]
+    for field in ("company", "nickname"):
+        if other[field] and not contact[field]:
+            result[field] = other[field]
+    if (
+        other["photo"]
+        and not contact["own_photo"]
+        and other["photo"] != contact["photo"]
+    ):
+        result["photo"] = other["photo"]
+    return result
+
+
+def account_differences(
+    contacts: list[dict[str, Any]], editable: set[str], dismissed: set[str]
+) -> list[dict[str, Any]]:
+    """Return people in two accounts of which at least one lacks something."""
+    result = []
+    for a, b in _candidates(contacts):
+        pair = sorted((contacts[a], contacts[b]), key=lambda c: c["id"])
+        key = pair_key(pair[0]["id"], pair[1]["id"])
+        if (
+            pair[0]["source"]["entry_id"] == pair[1]["source"]["entry_id"]
+            or key in dismissed
+        ):
+            continue
+        score, reasons = compare(*pair)
+        if not score:
+            continue
+        sides = [
+            {
+                "entry_id": one["source"]["entry_id"],
+                "contact_id": one["id"],
+                "missing": missing_from(one, two)
+                if one["source"]["entry_id"] in editable
+                else {},
+            }
+            for one, two in (pair, pair[::-1])
+        ]
+        if not any(s["missing"] for s in sides):
+            continue
+        # Leaving things as they are holds until something else is missing. Photo addresses
+        # change by themselves, so only whether there is one counts.
+        lacks = [s["missing"] | {"photo": "photo" in s["missing"]} for s in sides]
+        digest = hashlib.sha256(json.dumps(lacks, sort_keys=True).encode()).hexdigest()
+        ignore = f"keep:{key}:{digest[:16]}"
+        if ignore not in dismissed:
+            result.append(
+                {"score": score, "reasons": reasons, "sides": sides, "ignore": ignore}
+            )
+    return sorted(result, key=lambda r: (-r["score"], r["ignore"]))

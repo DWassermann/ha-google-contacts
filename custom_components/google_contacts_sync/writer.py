@@ -63,6 +63,13 @@ class Journal:
         }
         await self.async_save()
 
+    async def async_ignore(self, key: str) -> None:
+        """Remember that two accounts may differ in this."""
+        pair = key.rsplit(":", 1)[0]
+        self.dismissed = {d for d in self.dismissed if not d.startswith(f"{pair}:")}
+        self.dismissed.add(key)
+        await self.async_save()
+
     async def async_forget(self, entry_id: str) -> None:
         """Delete a removed account's backups."""
         self.backups = [b for b in self.backups if b["entry_id"] != entry_id]

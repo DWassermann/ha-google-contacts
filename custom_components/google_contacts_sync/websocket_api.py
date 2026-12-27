@@ -23,7 +23,7 @@ from .api import ApiError
 from .const import CONF_PERSON, DOMAIN
 from .coordinator import ContactsConfigEntry
 from .geocode import SIGNAL_GEOCODED
-from .matching import duplicates, photo_suggestions
+from .matching import account_differences, duplicates, photo_suggestions
 from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
@@ -90,6 +90,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_merge_preview,
         ws_merge,
         ws_dismiss,
+        ws_ignore,
         ws_undo,
     ):
         websocket_api.async_register_command(hass, command)
@@ -280,6 +281,7 @@ async def ws_suggestions(
                 for entry_id, contacts in lists.items()
                 for group in duplicates(contacts, dismissed)
             ],
+            "accounts": account_differences(everything, own, dismissed),
             "photos": [
                 s for s in photo_suggestions(everything) if s["entry_id"] in own
             ],
@@ -333,6 +335,17 @@ async def ws_merge(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> 
 async def ws_dismiss(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
     """Remember that these are different people."""
     await hass.data[DATA_JOURNAL].async_dismiss(msg["ids"])
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/ignore",
+        vol.Required("key"): vol.All(str, vol.Match(r"^keep:.{1,300}$")),
+    }
+)
+async def ws_ignore(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
+    """Leave the accounts as they are."""
+    await hass.data[DATA_JOURNAL].async_ignore(msg["key"])
 
 
 @_writes({vol.Required("type"): f"{DOMAIN}/undo", vol.Required("backup_id"): str})

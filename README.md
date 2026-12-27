@@ -9,6 +9,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - A **Contacts** page in the sidebar: search, call, text, email, open the address in Google Maps, add, edit and delete
 - **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
 - **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one
+- **Comparing accounts**: when two accounts have the same person, see what each one lacks and copy the details you choose. Contacts are never copied as a whole, and notes and labels stay private
 - **Undo** for merged and deleted contacts, from a backup that is made before anything is written
 - Updates from Google every 5 minutes that fetch only what changed. Changes you make go to Google right away
 - A sensor per account with the number of contacts, and the action `google_contacts_sync.search`

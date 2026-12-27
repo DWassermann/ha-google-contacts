@@ -306,6 +306,9 @@ async def test_merge_never_loses_contacts(hass, ws, google):
     assert await ws("merge", ids=[one, two], seen=seen) == "changed_meanwhile"
     assert len(google.people) == 2
     assert await ws("merge", ids=[one, one], seen=seen) == "failed"
+    assert found["accounts"] == []
+    assert await ws("ignore", key="keep:x:1") is None
+    assert await ws("ignore", key="other") == "invalid_format"
     await ws("dismiss", ids=[one, two])
     assert (await ws("suggestions"))["duplicates"] == []
 

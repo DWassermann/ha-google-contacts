@@ -6,6 +6,7 @@ from custom_components.google_contacts_sync.contact import parse
 from custom_components.google_contacts_sync.matching import (
     LIKELY,
     SURE,
+    account_differences,
     duplicates,
     pair_key,
     photo_suggestions,
@@ -100,3 +101,47 @@ def test_photos():
     [found] = photo_suggestions([a, b])
     assert (found["contact_id"], found["from_contact_id"]) == ("people/c1", "people/c2")
     assert photo_suggestions([a | {"own_photo": True}, b]) == []
+
+
+def test_account_differences():
+    a = contact(
+        1, "Erika Muster", ["0171 1234567"], [], (0, 2, 3), source={"entry_id": "a"}
+    )
+    a["addresses"] = [{"value": "12 Beispielstrasse, 12345 Ort, DE", "type": "home"}]
+    b = contact(
+        2,
+        "Erika Muster",
+        ["+49 171 1234567", "030 5555555"],
+        ["e@example.com"],
+        (1980, 2, 3),
+        source={"entry_id": "b"},
+    )
+    b["addresses"] = [
+        {"value": "Beispielstr. 12, 12345 Ort", "type": ""},
+        {"value": "Weg 2, 54321 Dorf", "type": "work"},
+    ]
+    b |= {
+        "photo": "https://x/p",
+        "own_photo": True,
+        "company": "Beispiel",
+        "note": "private",
+    }
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    one, two = found["sides"]
+    assert one["missing"] == {
+        "phones": [{"value": "030 5555555", "type": ""}],
+        "emails": [{"value": "e@example.com", "type": ""}],
+        "addresses": [{"value": "Weg 2, 54321 Dorf", "type": "work"}],
+        "birthday": "1980-02-03",
+        "company": "Beispiel",
+        "photo": "https://x/p",
+    }
+    assert two["missing"] == {}
+    assert account_differences([a, b], {"a", "b"}, {found["ignore"]}) == []
+    b["emails"].append({"value": "new@example.com", "type": ""})
+    assert account_differences([a, b], {"a", "b"}, {found["ignore"]})
+    assert account_differences([a, b], {"a", "b"}, {pair_key(a["id"], b["id"])}) == []
+    assert account_differences([a, b], {"b"}, set()) == []
+    assert (
+        account_differences([a, b | {"source": {"entry_id": "a"}}], {"a"}, set()) == []
+    )
