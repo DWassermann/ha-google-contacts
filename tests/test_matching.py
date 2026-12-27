@@ -10,6 +10,7 @@ from custom_components.google_contacts_sync.matching import (
     duplicates,
     pair_key,
     photo_suggestions,
+    same_people,
     same_phone,
 )
 
@@ -162,3 +163,18 @@ def test_job_title_joins_company():
         3, "Erika Muster", organizations=[{"name": "Andere", "title": "Rat"}]
     )
     assert len(merged([three, two], None)["organizations"]) == 2
+
+
+def test_same_people():
+    a = contact(1, "Erika Muster", source={"entry_id": "a"})
+    b = contact(2, "Muster, Erika", source={"entry_id": "b"}) | {
+        "given_name": "Erika",
+        "family_name": "Muster",
+    }
+    [[one, two]] = same_people([a, b], set())
+    assert {one["contact_id"], two["contact_id"]} == {a["id"], b["id"]}
+    assert same_people([a, b], {pair_key(a["id"], b["id"])}) == []
+    # Which of the two is it?
+    c = contact(3, "Erika Muster", source={"entry_id": "b"})
+    assert same_people([a, b, c], set()) == []
+    assert same_people([b, c], set()) == []

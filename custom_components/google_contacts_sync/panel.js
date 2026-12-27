@@ -82,6 +82,7 @@ const CSS = `
 .pickadr{border:1px solid var(--line);border-radius:14px;margin-bottom:8px}.pickadr:has(:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.dlg .li.keepadr{border:0;padding:4px 16px}
 .origin{display:flex;align-items:center;justify-content:center;gap:11px;margin:30px 0 0;padding-top:20px;border-top:1px solid var(--line);font-size:13px;line-height:18px;color:var(--mute);overflow-wrap:anywhere}.origin .src .av{--s:26px}
 .row small.wrap{white-space:normal}
+.twins{display:flex;gap:8px;margin-top:12px}
 .adr{border:1px solid var(--line);border-radius:16px;padding:14px 14px 4px;margin-bottom:10px}.adr .f{margin-bottom:10px}.plz{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px}.plz.r{grid-template-columns:minmax(0,1fr) 130px}.warn{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;line-height:18px;color:var(--warning-color,#e0a458);--mdc-icon-size:18px}.age{min-height:20px;margin:-6px 0 6px 4px;font-size:13px;color:var(--mute)}
 .card{border:1px solid var(--line);border-radius:18px;background:var(--card-background-color);padding:14px 16px 16px;margin-bottom:14px}.card .row{padding:6px 0;min-height:52px}.card .row:hover{background:none}.why{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.why span{font-size:12.5px;line-height:18px;padding:3px 10px;border-radius:12px;background:var(--soft)}.why span:first-child{background:color-mix(in srgb,var(--acc) 26%,transparent)}
 .opt{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.opt button{min-height:44px;border:1.5px solid var(--line);border-radius:14px;padding:6px 14px;text-align:left}.opt button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}.opt.pics button{padding:4px;border-radius:50%}
@@ -99,7 +100,7 @@ class ContactsPanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this.view = { n: "none" }; // none, contact, edit, tidy, merge
-    this.contacts = []; this.accounts = []; this.sug = { duplicates: [], photos: [], accounts: [], undo: [] };
+    this.contacts = []; this.accounts = []; this.sug = { duplicates: [], photos: [], accounts: [], undo: [] }; this.twins = new Map();
     this.q = ""; this.filter = ""; this.state = "loading";
   }
   set hass(h) {
@@ -156,10 +157,15 @@ class ContactsPanel extends HTMLElement {
   }
   async _suggest() {
     try { this.sug = await this._h.callWS({ type: D + "/suggestions" }); } catch (e) { return; }
-    this._chips(); if (this.view.n === "tidy" || this.view.n === "contact") this._show();
+    const before = JSON.stringify([...this.twins]); this.twins = new Map();
+    for (const pair of this.sug.same || []) { const k = pair.map((x) => x.entry_id + "/" + x.contact_id); k.forEach((x) => this.twins.set(x, [...new Set([...(this.twins.get(x) || []), ...k.filter((y) => y !== x)])])); }
+    if (JSON.stringify([...this.twins]) !== before) this._list(); else this._chips(); if (this.view.n === "tidy" || this.view.n === "contact") this._show();
   }
 
   // ---- helpers
+  // The same person's contacts in the other accounts
+  others(c) { return (this.twins.get(keyOf(c)) || []).map((k) => this.get(k)).filter(Boolean); }
+  mine(c) { const a = this.account(c.source.entry_id), p = this._h.states[a.person]; return (p && p.attributes.user_id === this._h.user?.id ? 2 : 0) + (a.can_edit ? 1 : 0); }
   get(k) { return this.contacts.find((c) => keyOf(c) === k); }
   account(id) { return this.accounts.find((a) => a.entry_id === id) || {}; }
   who(id) { const a = this.account(id); return this._h.states[a.person]?.attributes.friendly_name || a.account || ""; }
@@ -200,13 +206,13 @@ class ContactsPanel extends HTMLElement {
   named(name, entry) { const n = nameKey(name), l = this.contacts.filter((c) => nameKey(c.name) === n), own = l.filter((c) => c.source.entry_id === entry); return own.length === 1 ? own[0] : !own.length && l.length === 1 ? l[0] : null; }
   // Everyone related to a contact: what is saved on it, what others say about it, and brothers and sisters through the same parents
   related(c) {
-    const e = c.source.entry_id, out = [], seen = new Set([keyOf(c)]);
-    const add = (o, name, t, calc) => { const k = o ? keyOf(o) : "n:" + nameKey(name); if (seen.has(k)) return; seen.add(k); out.push({ o, name: o?.name || name, t, calc }); };
-    for (const r of c.relations) add(this.named(r.value, e), r.value, r.type);
-    const back = (x, f) => { const n = nameKey(x.name); for (const o of this.contacts) if (o !== x && o.source.entry_id === x.source.entry_id) for (const r of o.relations) if (nameKey(r.value) === n && this.named(r.value, e) === x) f(o, r.type); };
+    const out = [], self = [c, ...this.others(c)], seen = new Set(self.map(keyOf));
+    const add = (o, name, t, calc) => { const k = o ? keyOf(o) : "n:" + nameKey(name); if (seen.has(k)) return; seen.add(k); if (o) this.others(o).forEach((x) => seen.add(keyOf(x))); out.push({ o, name: o?.name || name, t, calc }); };
+    for (const x of self) for (const r of x.relations) add(this.named(r.value, x.source.entry_id), r.value, r.type);
+    const back = (x, f) => { const me = [x, ...this.others(x)], n = nameKey(x.name); for (const o of this.contacts) if (!me.includes(o)) for (const r of o.relations) if (nameKey(r.value) === n && me.includes(this.named(r.value, o.source.entry_id))) f(o, r.type); };
     back(c, (o, t) => INVERSE[t] && add(o, "", INVERSE[t], true));
     for (const p of out.filter((r) => r.o && PARENTS.includes(r.t)).map((r) => r.o)) {
-      for (const r of p.relations) if (r.type === "child") add(this.named(r.value, e), r.value, "sibling", true);
+      for (const x of [p, ...this.others(p)]) for (const r of x.relations) if (r.type === "child") add(this.named(r.value, x.source.entry_id), r.value, "sibling", true);
       back(p, (o, t) => PARENTS.includes(t) && add(o, "", "sibling", true));
     }
     return out;
@@ -239,17 +245,23 @@ class ContactsPanel extends HTMLElement {
     if (this.state === "loading") return mid(this.tx("loading"));
     if (this.state === "lost") return mid(this.tx("lost"), `<div class="btns" style="justify-content:center"><button class="btn" data-a="retry">${this.tx("retry")}</button></div>`);
     if (!this.accounts.length) return mid(this.tx("noAccount"));
-    const hits = this._hits(); if (!hits.length) return mid(this.tx("none"));
+    let hits = this._hits();
+    if (!this._pick && !this.filter.startsWith("a:")) {
+      // People in several accounts get one row: the contact from the user's own account, if it is there
+      const seen = new Set(), all = new Set(hits.map(keyOf));
+      hits = [...hits].sort((a, b) => this.mine(b) - this.mine(a)).filter((c) => { if (seen.has(keyOf(c))) return false; for (const o of this.others(c)) if (all.has(keyOf(o))) seen.add(keyOf(o)); return true; });
+    }
+    if (!hits.length) return mid(this.tx("none"));
     const cmp = new Intl.Collator(this._h.language).compare;
     let last = "";
     this.$rows.innerHTML = hits.sort((a, b) => cmp(a.name, b.name)).map((c) => {
       const l = (fold(c.name)[0] || "#").toUpperCase(), g = /\p{L}/u.test(l) ? l : "#", h = g !== last ? `<div class="sec">${g}</div>` : ""; last = g;
-      return h + this.row(c, "open");
+      return h + this.row(c, "open", !this._pick && !this.filter.startsWith("a:"));
     }).join("");
   }
-  row(c, a) {
-    const k = keyOf(c);
-    return `<button class="row${this.view.k === k ? " on" : ""}" data-a="${a}" data-k="${esc(k)}">${this.avatar(c)}<span class="t"><b>${esc(c.name || "–")}</b><small>${esc(this.sub(c))}</small></span>${this.accounts.length > 1 ? `<span class="src">${this.face(c.source.entry_id)}</span>` : ""}</button>`;
+  row(c, a, both) {
+    const k = keyOf(c), more = both ? this.others(c) : []; if (!c.photo && more.some((o) => o.photo)) c = { ...c, photo: more.find((o) => o.photo).photo };
+    return `<button class="row${this.view.k === k ? " on" : ""}" data-a="${a}" data-k="${esc(k)}">${this.avatar(c)}<span class="t"><b>${esc(c.name || "–")}</b><small>${esc(this.sub(c))}</small></span>${this.accounts.length > 1 ? `<span class="src">${[c, ...more].map((o) => this.face(o.source.entry_id)).join("")}</span>` : ""}</button>`;
   }
 
   // ---- pane
@@ -277,14 +289,14 @@ class ContactsPanel extends HTMLElement {
   _top(right = "") { return `<div class="top bar"><button class="ib" data-a="close" aria-label="${this.tx("back")}">${icon("arrow-left")}</button><span style="flex:1"></span>${right}</div>`; }
   _contactView(v) {
     const c = this.get(v.k); if (!c) return this._close();
-    const a = this.account(c.source.entry_id), ed = a.can_edit, tel = c.phones[0]?.value, mail = c.emails[0]?.value, ort = c.addresses[0]?.value, wa = this.wa((c.phones.find((p) => p.type === "mobile") || c.phones[0])?.value || ""), rel = this.related(c);
+    const a = this.account(c.source.entry_id), ed = a.can_edit, tel = c.phones[0]?.value, mail = c.emails[0]?.value, ort = c.addresses[0]?.value, wa = this.wa((c.phones.find((p) => p.type === "mobile") || c.phones[0])?.value || ""), rel = this.related(c), same = [c, ...this.others(c)].sort((x, y) => this.mine(y) - this.mine(x));
     const t = (p) => "tel:" + p.replace(/[^\d+*#]/g, ""), m = (p) => "sms:" + p.replace(/[^\d+*#]/g, ""), g = (p) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p);
     const act = (u, i, l) => `<a class="act${u ? "" : " off"}"${u ? ` href="${esc(u)}"${u.startsWith("https") ? ' target="_blank" rel="noopener noreferrer"' : ""}` : ' aria-disabled="true"'}>${icon(i)}${this.tx(l)}</a>`;
     const li = (u, i, x) => `<a class="li" href="${esc(u)}"${u.startsWith("https") ? ' target="_blank" rel="noopener noreferrer"' : ""}>${icon(i)}<span class="t">${esc(x.value)}${x.type ? `<small>${esc(this.type(x.type))}</small>` : ""}</span></a>`;
     const box = (h) => (h ? `<div class="box">${h}</div>` : ""), mate = rel.find((r) => r.o && ["spouse", "partner", "domesticPartner"].includes(r.t))?.o, lone = mate && !this._homeOf(c) !== !this._homeOf(mate) && (this._homeOf(c) ? this.account(mate.source.entry_id).can_edit : ed) ? mate : null,
       hint = this.sug.photos.find((s) => s.entry_id === c.source.entry_id && s.contact_id === c.id);
     this.$pane.innerHTML = this._top(ed ? `<button class="ib" data-a="edit" aria-label="${this.tx("edit")}">${icon("pencil-outline")}</button><button class="ib" data-a="askDelete" aria-label="${this.tx("remove")}">${icon("trash-can-outline")}</button>` : "")
-      + `<div class="in"><div class="head"><div class="ph">${this.avatar(c, 128)}${ed ? `<button class="cam" data-a="photo" aria-label="${this.tx("photo")}">${icon("camera-outline")}</button>` : ""}</div><h1>${esc(c.name)}</h1>${c.nickname ? `<p>„${esc(c.nickname)}“</p>` : ""}${c.company || c.job_title ? `<p>${esc([c.job_title, c.company].filter(Boolean).join(" · "))}</p>` : ""}</div>
+      + `<div class="in"><div class="head"><div class="ph">${this.avatar(c, 128)}${ed ? `<button class="cam" data-a="photo" aria-label="${this.tx("photo")}">${icon("camera-outline")}</button>` : ""}</div><h1>${esc(c.name)}</h1>${c.nickname ? `<p>„${esc(c.nickname)}“</p>` : ""}${c.company || c.job_title ? `<p>${esc([c.job_title, c.company].filter(Boolean).join(" · "))}</p>` : ""}${same.length > 1 ? `<div class="twins">${same.map((o) => `<button class="chip${o === c ? " on" : ""}" data-a="twin" data-k="${esc(keyOf(o))}" aria-pressed="${o === c}"><span class="src">${this.face(o.source.entry_id)}</span>${esc(this.who(o.source.entry_id))}</button>`).join("")}</div>` : ""}</div>
       <div class="acts">${act(tel && t(tel), "phone", "call")}${act(tel && m(tel), "message-text", "message")}${act(wa && "https://wa.me/" + wa, "whatsapp", "whatsapp")}${act(mail && "mailto:" + mail, "email", "email")}${act(ort && g(ort), "map-marker", "route")}</div>`
       + (hint ? `<div class="card"><div class="row" style="cursor:default">${this.avatar({ name: c.name, photo: hint.photo })}<span class="t"><b>${this.tx("ph1")}</b><small>${esc(this.tx("from", { who: this.who(hint.from_entry_id) }))}</small></span><button class="btn" data-a="takePhoto">${this.tx("take")}</button></div></div>` : "")
       + box(c.phones.map((p) => li(t(p.value), "phone-outline", p)).join("")) + box(c.emails.map((p) => li("mailto:" + p.value, "email-outline", p)).join("")) + box(c.addresses.map((p) => li(g(p.value), p.not_found ? "map-marker-alert-outline" : "map-marker-outline", p.not_found ? { value: p.value, type: [this.type(p.type), this.tx("notFound")].filter(Boolean).join(" · ") } : p)).join(""))
@@ -342,7 +354,7 @@ class ContactsPanel extends HTMLElement {
     };
     const cmp = new Intl.Collator(this._h.language).compare;
     const l = this.contacts.filter((x) => x.name && !(x.id === c.id && x.source.entry_id === entry) && !taken.has(fold(x.name))).map((x) => [rate(x), x]).filter(([r]) => r)
-      .sort((a, b) => b[0] - a[0] || (b[1].source.entry_id === entry) - (a[1].source.entry_id === entry) || cmp(a[1].name, b[1].name)).slice(0, 6).map(([, x]) => x);
+      .sort((a, b) => b[0] - a[0] || (b[1].source.entry_id === entry) - (a[1].source.entry_id === entry) || cmp(a[1].name, b[1].name)).map(([, x]) => x).filter((x, i, a) => !this.others(x).some((o) => a.indexOf(o) >= 0 && a.indexOf(o) < i)).slice(0, 6);
     row.querySelector(".hints").innerHTML = l.map((x) => `<button class="hint" data-a="hint" data-n="${esc(x.name)}">${this.avatar(x, 38)}<span class="t"><b>${esc(x.name)}</b>${x.addresses[0] ? `<small>${esc(x.addresses[0].value)}</small>` : ""}${x.phones[0] ? `<small>${esc(x.phones[0].value)}</small>` : ""}</span>${this.accounts.length > 1 ? `<span class="src">${this.face(x.source.entry_id)}</span>` : ""}</button>`).join("");
   }
   // The birthday as entered: "" if there is none, null if it isn't a date (yet)
@@ -500,13 +512,14 @@ class ContactsPanel extends HTMLElement {
       case "filter": this.filter = this.filter === d.f ? "" : d.f; return this._list();
       case "open":
         if (this._dirty) return this._ask(this.tx("discard"), "", this.tx("yes"), () => { this._dirty = false; this._act("open", d); });
-        if (this._pick) { const p = this._pick; this._pick = null; this.shadowRoot.querySelector(".find").placeholder = this.tx("search"); return d.k === p || this.get(d.k)?.source.entry_id !== p.split("/")[0] ? this._go({ n: "contact", k: d.k }) : this._compare(p.split("/")[0], [p, d.k].map((k) => k.slice(k.indexOf("/") + 1)), { n: "contact", k: p }); }
+        if (this._pick) { const p = this._pick; this._pick = null; this._list(); this.shadowRoot.querySelector(".find").placeholder = this.tx("search"); return d.k === p || this.get(d.k)?.source.entry_id !== p.split("/")[0] ? this._go({ n: "contact", k: d.k }) : this._compare(p.split("/")[0], [p, d.k].map((k) => k.slice(k.indexOf("/") + 1)), { n: "contact", k: p }); }
         return this._go({ n: "contact", k: d.k });
       case "openBack": return this._go({ n: "contact", k: d.k, back: { n: "tidy" } });
       case "close": return this._close();
       case "add": return this._dirty ? null : this._go({ n: "edit" });
       case "edit": return this._go({ n: "edit", k: v.k, back: v });
       case "save": return this._save();
+      case "twin": return this._go({ n: "contact", k: d.k, back: v.back });
       case "askHome": return this._sameHome(v.k, [this.get(d.k)]);
       case "noHome": this._dialog(); return this._home.next();
       case "takeHome": return this._takeHome();
@@ -526,7 +539,7 @@ class ContactsPanel extends HTMLElement {
         if (await (a === "keep" ? this._ws("ignore", { entry_id, key: s.ignore }) : this._ws("dismiss", { entry_id, ids: s.sides.map((x) => x.contact_id) }))) this._suggest(); return;
       }
       case "copy": return this._copy(v);
-      case "mergeWith": this._pick = v.k; this._close(); { const f = this.shadowRoot.querySelector(".find"); f.placeholder = this.tx("mergePick"); f.focus(); this._say(this.tx("mergePick"), 4000); } return;
+      case "mergeWith": this._pick = v.k; this._close(); this._list(); { const f = this.shadowRoot.querySelector(".find"); f.placeholder = this.tx("mergePick"); f.focus(); this._say(this.tx("mergePick"), 4000); } return;
       case "undo": if (await this._ws("undo", { entry_id: d.e, backup_id: d.u })) { this._say(this.tx("undone")); this._suggest(); } return;
       case "askDelete": return this._ask(this.tx("askDelete", { who: c.name }), this.tx("askDeleteHint"), this.tx("remove"), async () => { if (await this._ws("delete", { entry_id: c.source.entry_id, contact_id: c.id })) { this._say(this.tx("deleted")); if (this.view.k === v.k) this._close(); this._suggest(); } });
       case "photo": return this._photoDialog(c);

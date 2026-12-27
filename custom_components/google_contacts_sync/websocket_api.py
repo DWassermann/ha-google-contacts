@@ -23,7 +23,7 @@ from .api import ApiError
 from .const import CONF_PERSON, DOMAIN
 from .coordinator import ContactsConfigEntry
 from .geocode import SIGNAL_GEOCODED
-from .matching import account_differences, duplicates, photo_suggestions
+from .matching import account_differences, duplicates, photo_suggestions, same_people
 from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
@@ -302,6 +302,7 @@ async def ws_suggestions(
                 for entry_id, contacts in lists.items()
                 for group in duplicates(contacts, dismissed)
             ],
+            "same": same_people(everything, dismissed),
             "accounts": account_differences(everything, own, dismissed),
             "photos": [
                 s for s in photo_suggestions(everything) if s["entry_id"] in own

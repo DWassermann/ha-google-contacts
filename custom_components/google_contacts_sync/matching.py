@@ -276,3 +276,33 @@ def account_differences(
                 {"score": score, "reasons": reasons, "sides": sides, "ignore": ignore}
             )
     return sorted(result, key=lambda r: (-r["score"], r["ignore"]))
+
+
+def same_people(
+    contacts: list[dict[str, Any]], dismissed: set[str]
+) -> list[list[dict[str, str]]]:
+    """Return pairs of contacts with the same name in two accounts that are one person.
+
+    Unclear cases, such as two contacts of that name in one account, are left out.
+    """
+    pairs = []
+    partners: dict[tuple[str, str], int] = defaultdict(int)
+    for a, b in sorted(_candidates(contacts)):
+        one, two = contacts[a], contacts[b]
+        first, second = one["source"]["entry_id"], two["source"]["entry_id"]
+        if first == second or pair_key(one["id"], two["id"]) in dismissed:
+            continue
+        score, reasons = compare(one, two)
+        if score and "name" in reasons:
+            pairs.append((one, two))
+            partners[one["id"], second] += 1
+            partners[two["id"], first] += 1
+    return [
+        [
+            {"entry_id": c["source"]["entry_id"], "contact_id": c["id"]}
+            for c in (one, two)
+        ]
+        for one, two in pairs
+        if partners[one["id"], two["source"]["entry_id"]] == 1
+        and partners[two["id"], one["source"]["entry_id"]] == 1
+    ]
