@@ -16,7 +16,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - **Undo** for merged and deleted contacts, from a backup that is made before anything is written
 - Updates from Google every 5 minutes that fetch only what changed. A button on the page syncs right away. Changes you make go to Google right away
 - A sensor per account with the number of contacts, and the action `google_contacts_sync.search`
-- A WebSocket command, `google_contacts_sync/subscribe`, for dashboard cards, with optional map positions for addresses
+- A WebSocket command, `google_contacts_sync/subscribe`, for dashboard cards, with optional map positions for addresses, and `google_contacts_sync/locate` for the position of any other address
 
 Suggesting photos from Google Photos isn't possible: since March 2025, Google no longer lets apps search a photo library. On Android, the picture chooser offers Google Photos as a source.
 

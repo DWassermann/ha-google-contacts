@@ -27,7 +27,7 @@ PAUSE = 1.5
 # An address that was not found is tried again after this many days.
 RETRY_DAYS = 30
 # Raise this when the queries get better, so that addresses not found so far are tried again.
-QUERIES_VERSION = 2
+QUERIES_VERSION = 3
 SAVE_DELAY = 30
 SIGNAL_GEOCODED = f"{DOMAIN}_geocoded"
 
@@ -47,6 +47,14 @@ def queries(address: str) -> list[dict[str, str]]:
     # "Example Street, 9" is one part.
     if len(parts) > 1 and re.fullmatch(r"\d+\s?[a-zA-Z]?", parts[1]):
         parts[:2] = [f"{parts[0]} {parts[1]}"]
+    parts = [
+        re.sub(
+            r"(?i)(?<=\w)pl\.(?=\s|$)",
+            "platz",
+            re.sub(r"(?i)(?<=\w)str\.(?=\s|\d|$)", "straße", p),
+        )
+        for p in parts
+    ]
     parts = [_COUNTRIES.get(p.casefold(), p) for p in parts]
     if (match := re.fullmatch(r"(\d+\s?[a-zA-Z]?)\s+(\D.*)", parts[0])) and not (
         re.fullmatch(r"\d{5}", match[1])
@@ -57,6 +65,10 @@ def queries(address: str) -> list[dict[str, str]]:
     result = [{"q": tidy}]
     if tidy != address:
         result.append({"q": address})
+    # "Café Example, Example Street 9, 12345 Town": a venue in front hides the address.
+    if len(parts) > 2 and not re.search(r"\d", parts[0]) and re.search(r"\d", parts[1]):
+        parts = parts[1:]
+        result.append({"q": ", ".join(parts)})
     postcode = next((m[0] for p in parts[1:] if (m := re.match(r"\d{5}\b", p))), None)
     if postcode:
         result.append({"street": parts[0], "postalcode": postcode})
@@ -75,6 +87,7 @@ class Geocoder:
         self._places: dict[str, dict[str, Any]] = {}
         self._queue: dict[str, None] = {}
         self._cancel: CALLBACK_TYPE | None = None
+        self._lock = asyncio.Lock()
 
     async def async_load(self) -> None:
         """Load the cache."""
@@ -92,16 +105,8 @@ class Geocoder:
     @callback
     def async_queue(self, addresses: Iterable[str]) -> None:
         """Look up every address that is not known yet."""
-        today = dt_util.utcnow().toordinal()
         for address in addresses:
-            place = self._places.get(address)
-            if place is None or (
-                "lat" not in place
-                and (
-                    today - place["tried"] >= RETRY_DAYS
-                    or place.get("version", 1) < QUERIES_VERSION
-                )
-            ):
+            if self._is_due(address):
                 self._queue[address] = None
         if self._queue and self._cancel is None:
             task = self.hass.async_create_background_task(
@@ -129,22 +134,50 @@ class Geocoder:
                     self._queue.clear()
                     break
                 self._queue.pop(address, None)
-                place: dict[str, Any] = {
-                    "tried": dt_util.utcnow().toordinal(),
-                    "version": QUERIES_VERSION,
-                }
-                if position:
-                    place |= {"lat": position[0], "lon": position[1]}
-                    found = True
-                self._places[address] = place
-                self._store.async_delay_save(lambda: self._places, SAVE_DELAY)
-                await asyncio.sleep(PAUSE)
+                found = found or position is not None
+                self._remember(address, position)
         finally:
             self._cancel = None
             if found:
                 async_dispatcher_send(self.hass, SIGNAL_GEOCODED)
 
+    @callback
+    def _remember(self, address: str, position: tuple[float, float] | None) -> None:
+        place: dict[str, Any] = {
+            "tried": dt_util.utcnow().toordinal(),
+            "version": QUERIES_VERSION,
+        }
+        if position:
+            place |= {"lat": position[0], "lon": position[1]}
+        self._places[address] = place
+        self._store.async_delay_save(lambda: self._places, SAVE_DELAY)
+
+    async def async_locate(self, address: str) -> tuple[float, float] | None:
+        """Return an address's position now, from the cache if possible."""
+        if not self._is_due(address):
+            return self.get(address)
+        position = await self._lookup(address)
+        self._remember(address, position)
+        return position
+
+    def _is_due(self, address: str) -> bool:
+        place = self._places.get(address)
+        return place is None or (
+            "lat" not in place
+            and (
+                dt_util.utcnow().toordinal() - place["tried"] >= RETRY_DAYS
+                or place.get("version", 1) < QUERIES_VERSION
+            )
+        )
+
     async def _lookup(self, address: str) -> tuple[float, float] | None:
+        async with self._lock:
+            try:
+                return await self._request(address)
+            finally:
+                await asyncio.sleep(PAUSE)
+
+    async def _request(self, address: str) -> tuple[float, float] | None:
         for number, query in enumerate(queries(address)):
             if number:
                 await asyncio.sleep(PAUSE)

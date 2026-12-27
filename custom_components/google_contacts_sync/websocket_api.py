@@ -9,6 +9,7 @@ from functools import wraps
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import ClientError
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
@@ -20,9 +21,9 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .api import ApiError
-from .const import CONF_PERSON, DOMAIN
+from .const import CONF_GEOCODE, CONF_PERSON, DOMAIN
 from .coordinator import ContactsConfigEntry
-from .geocode import SIGNAL_GEOCODED
+from .geocode import DATA_GEOCODER, SIGNAL_GEOCODED
 from .matching import account_differences, duplicates, photo_suggestions, same_people
 from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
@@ -103,6 +104,7 @@ def async_register(hass: HomeAssistant) -> None:
     """Register the commands."""
     for command in (
         ws_subscribe,
+        ws_locate,
         ws_save,
         ws_delete,
         ws_photo,
@@ -178,6 +180,30 @@ def ws_subscribe(
     connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])
     send()
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/locate",
+        vol.Required("address"): vol.All(str, vol.Length(min=3, max=300)),
+    }
+)
+@websocket_api.async_response
+async def ws_locate(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the position of any address, for example an appointment's."""
+    if not any(e.options.get(CONF_GEOCODE) for e in _entries(hass)):
+        connection.send_error(msg["id"], "not_allowed", "Looking up addresses is off")
+        return
+    try:
+        position = await hass.data[DATA_GEOCODER].async_locate(msg["address"].strip())
+    except (ClientError, TimeoutError, ValueError, KeyError):
+        connection.send_error(msg["id"], "unavailable", "OpenStreetMap did not answer")
+        return
+    connection.send_result(msg["id"], {"position": position})
 
 
 type _Handler = Callable[[HomeAssistant, Writer, dict[str, Any]], Awaitable[Any]]
