@@ -110,3 +110,12 @@ def test_restore_never_leaves_a_contact_without_a_group():
     assert body["memberships"] == [ANY_GROUP]
     assert body["nicknames"] == []
     assert difference(now, {}) == {}
+
+
+def test_aliases():
+    one = person(1, "Erika Muster", nicknames=[{"value": "Eri", "type": "DEFAULT"}])
+    body = edited(one, {"aliases": ["Rike", " Eri ", "", "Rike"]})
+    assert body == {
+        "nicknames": [{"value": "Rike"}, {"value": "Eri", "type": "DEFAULT"}]
+    }
+    assert edited(one, {"aliases": []}) == {"nicknames": []}

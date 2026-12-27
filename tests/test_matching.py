@@ -227,3 +227,13 @@ def test_weak_links_do_not_join_groups():
     ]
     [group] = duplicates(people, set())
     assert group["ids"] == ["people/c1", "people/c2"]
+
+
+def test_aliases_count_as_names():
+    a = contact(1, "Veronika Muster", source={"entry_id": "a"}, aliases=["Vroni"])
+    b = contact(2, "Vroni Muster", source={"entry_id": "b"})
+    assert len(same_people([a, b], set())) == 1
+    # A nickname alone, or with another family name, says nothing.
+    c = contact(3, "Vroni Beispiel", source={"entry_id": "b"})
+    d = contact(4, "Vroni", source={"entry_id": "b"})
+    assert same_people([a, c, d], set()) == []

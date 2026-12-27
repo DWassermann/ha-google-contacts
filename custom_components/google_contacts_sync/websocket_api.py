@@ -60,6 +60,7 @@ CHANGES = vol.Schema(
         vol.Optional("given_name"): _TEXT,
         vol.Optional("family_name"): _TEXT,
         vol.Optional("nickname"): _TEXT,
+        vol.Optional("aliases"): vol.All([_TEXT], vol.Length(max=20)),
         vol.Optional("company"): _TEXT,
         vol.Optional("job_title"): _TEXT,
         vol.Optional("emails"): _VALUES,

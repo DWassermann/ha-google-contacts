@@ -158,6 +158,7 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
         "given_name": name.get("givenName", ""),
         "family_name": name.get("familyName", ""),
         "nickname": next((v.get("value", "") for v in _own(person, "nicknames")), ""),
+        "aliases": [v["value"] for v in _own(person, "nicknames") if v.get("value")],
         "company": organization.get("name", ""),
         "job_title": organization.get("title", ""),
         "emails": emails,

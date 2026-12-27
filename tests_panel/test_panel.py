@@ -101,6 +101,20 @@ def test_edit(page):
     assert saved["seen"] == "t1"
 
 
+def test_aliases(page):
+    page.locator(".find").fill("rike")
+    expect(page.locator(".rows .row b")).to_have_text("Erika Muster")
+    row(page, "Erika").click()
+    expect(page.locator(".head")).to_contain_text("„Eri“, „Rike“")
+    # Max's relationship says "Eri", and still leads to Erika.
+    expect(page.locator(".pane [data-a=openRel]")).to_contain_text("Max Beispiel")
+    page.locator("[data-a=edit]").click()
+    page.locator("[name=aliases]").fill("Eri, Rike , , Erle")
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".head")).to_contain_text("„Erle“")
+    assert last(page, "save")["changes"] == {"aliases": ["Eri", "Rike", "Erle"]}
+
+
 def test_other_peoples_contacts_are_read_only(page):
     row(page, "Max").click()
     expect(page.locator(".pane h1")).to_have_text("Max Beispiel")
@@ -121,6 +135,7 @@ def test_take_over_a_contact(page):
     assert changes["birthday"] == "1980-02-03"
     assert changes["addresses"][0]["street"] == "Weg 1"
     assert not {"latitude", "longitude"} & set(changes["addresses"][0])
+    assert changes["aliases"] == ["Maxi"]
     # What is personal stays with Joe.
     assert not {"note", "labels", "relations"} & set(changes)
     assert last(page, "photo")["from"] == {"entry_id": "b", "contact_id": "people/c2"}
