@@ -45,7 +45,7 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
     integration = await async_get_integration(hass, DOMAIN)
     url = f"/{DOMAIN}/panel.js"
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(url, str(Path(__file__).parent / "panel.js"), True)]
+        [StaticPathConfig(url, str(Path(__file__).parent / "panel.js"), False)]
     )
     await panel_custom.async_register_panel(
         hass,
