@@ -145,3 +145,17 @@ def test_account_differences():
     assert (
         account_differences([a, b | {"source": {"entry_id": "a"}}], {"a"}, set()) == []
     )
+
+
+def test_job_title_joins_company():
+    from custom_components.google_contacts_sync.changes import merged
+
+    one = person(1, "Erika Muster", organizations=[{"name": "Beispiel"}])
+    two = person(2, "Erika Muster", organizations=[{"title": "Chefin"}])
+    assert merged([one, two], None)["organizations"] == [
+        {"name": "Beispiel", "title": "Chefin"}
+    ]
+    three = person(
+        3, "Erika Muster", organizations=[{"name": "Andere", "title": "Rat"}]
+    )
+    assert len(merged([three, two], None)["organizations"]) == 2

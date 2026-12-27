@@ -164,6 +164,20 @@ def _fuller_phone(one: dict[str, Any], two: dict[str, Any]) -> dict[str, Any]:
     return one
 
 
+def _joined_jobs(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Put a job title without a company onto the company without a job title."""
+    result = [dict(j) for j in jobs]
+    for job in jobs:
+        if job.get("name") or not job.get("title"):
+            continue
+        for other in result:
+            if other.get("name") and not other.get("title"):
+                other["title"] = job["title"]
+                result.remove(job)
+                break
+    return result
+
+
 def merged(people: list[dict[str, Any]], name_from: str | None) -> dict[str, Any]:
     """Return everything that people hold together. The first one is the one to keep."""
     parts = {p["resourceName"]: contents(p) for p in people}
@@ -182,6 +196,8 @@ def merged(people: list[dict[str, Any]], name_from: str | None) -> dict[str, Any
                 values[at] = _fuller_phone(values[at], value)
             elif value.get("type") and not values[at].get("type"):
                 values[at] = values[at] | {"type": value["type"]}
+        if field == "organizations":
+            values = _joined_jobs(values)
         if values:
             body[field] = values
 
