@@ -115,6 +115,21 @@ def test_aliases(page):
     assert last(page, "save")["changes"] == {"aliases": ["Eri", "Rike", "Erle"]}
 
 
+def test_company_suggestions(page):
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    company = page.locator("[name=company]")
+    company.fill("xyz")
+    expect(page.locator(".co .hint")).to_have_count(0)
+    company.fill("gmb")
+    expect(page.locator(".co .hint")).to_have_text(["Beispiel GmbH1 contact"])
+    page.locator(".co .hint").click()
+    expect(company).to_have_value("Beispiel GmbH")
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".head")).to_contain_text("Beispiel GmbH")
+    assert last(page, "save")["changes"] == {"company": "Beispiel GmbH"}
+
+
 def test_other_peoples_contacts_are_read_only(page):
     row(page, "Max").click()
     expect(page.locator(".pane h1")).to_have_text("Max Beispiel")

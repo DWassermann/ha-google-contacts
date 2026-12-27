@@ -14,7 +14,7 @@
   window.contacts = [
     contact(1, "a", "Erika", "Muster", { phones: [{ value: "0171 1234567", type: "mobile" }], aliases: ["Eri", "Rike"], note: "private" }),
     contact(2, "b", "Max", "Beispiel", {
-      phones: [{ value: "030 5555555", type: "home" }], birthday: "1980-02-03", aliases: ["Maxi"], relations: [{ value: "Eri", type: "friend" }], note: "Joe's note", labels: ["Joe's label"],
+      company: "Beispiel GmbH", phones: [{ value: "030 5555555", type: "home" }], birthday: "1980-02-03", aliases: ["Maxi"], relations: [{ value: "Eri", type: "friend" }], note: "Joe's note", labels: ["Joe's label"],
       addresses: [{ value: "Weg 1, 12345 Ort", type: "home", street: "Weg 1", postal_code: "12345", city: "Ort", latitude: 1, longitude: 2 }],
       photo: "https://photos.test/2=s100", own_photo: true,
     }),

@@ -6,7 +6,7 @@ const TEXT = {
     noAccount: "No Google account is connected yet. Add one under Settings > Devices & services.",
     lost: "The contacts could not be loaded.", retry: "Try again",
     call: "Call", message: "Message", email: "Email", route: "Map", edit: "Edit", remove: "Delete", back: "Back", menu: "Menu", add: "New contact",
-    save: "Save", cancel: "Cancel", given_name: "First name", family_name: "Last name", nickname: "Nickname", aliases: "Nicknames and other names", aliasHint: "Several names? Separate them with commas. Search and relationships find all of them.", company: "Company", job_title: "Job title",
+    save: "Save", cancel: "Cancel", given_name: "First name", family_name: "Last name", nickname: "Nickname", person1: "1 contact", personN: "{n} contacts", aliases: "Nicknames and other names", aliasHint: "Several names? Separate them with commas. Search and relationships find all of them.", company: "Company", job_title: "Job title",
     phones: "Phone", emails: "Email", addresses: "Address", birthday: "Birthday", note: "Note", labels: "Labels", account: "Account", origin: "Saved in {who}’s Google Contacts", day: "Day", month: "Month", year: "Year (optional)",
     addPhone: "Add phone", addEmail: "Add email", relations: "Relationships", addRelation: "Add relationship", spouse: "Spouse", partner: "Partner", domesticPartner: "Partner", child: "Child", mother: "Mother", father: "Father", parent: "Parent", brother: "Brother", sister: "Sister", sibling: "Sibling", relative: "Relative", friend: "Friend", manager: "Manager", assistant: "Assistant", employee: "Employee", relFind: "Name, address or number", adrTitle: "Same address?", adrLone: "{a} has no address yet", adrTake: "Use it", adrDiff: "{a} and {b} have different addresses. Which one is right for both?", adrMiss: "{a} has no address yet. Use the one of {b}?", adrKeep: "Keep the previous address as well", adrBoth: "Use for both", adrOne: "Add for {a}", adrNo: "Leave as is", relHint: "Choose what the person is to {who}. The other side shows up on their page by itself.", links: "Profiles and links", addLink: "Add profile or link", whatsapp: "WhatsApp", addAddress: "Add address", street: "Street and number", extended: "Additional line", postal_code: "Postcode", city: "Town", country: "Country", notFound: "Not found on the map", noBirthday: "Remove birthday", noYear: "Without a year is fine too.", mobile: "Mobile", home: "Home", work: "Work", main: "Main", other: "Other", profile: "Profile", homePage: "Website", blog: "Blog", noType: "No label",
     photo: "Change photo", pick: "Choose from phone or Google Photos", pickHint: "On Android, the picture chooser also offers Google Photos, where you can search for people.",
@@ -24,7 +24,7 @@ const TEXT = {
     noAccount: "Es ist noch kein Google-Konto verbunden. Füge eins unter Einstellungen > Geräte & Dienste hinzu.",
     lost: "Die Kontakte konnten nicht geladen werden.", retry: "Erneut versuchen",
     call: "Anrufen", message: "Nachricht", email: "E-Mail", route: "Karte", edit: "Bearbeiten", remove: "Löschen", back: "Zurück", menu: "Menü", add: "Neuer Kontakt",
-    save: "Speichern", cancel: "Abbrechen", given_name: "Vorname", family_name: "Nachname", nickname: "Spitzname", aliases: "Spitznamen und Rufnamen", aliasHint: "Mehrere Namen? Trenne sie mit Kommas. Suche und Beziehungen finden alle davon.", company: "Firma", job_title: "Position",
+    save: "Speichern", cancel: "Abbrechen", given_name: "Vorname", family_name: "Nachname", nickname: "Spitzname", person1: "1 Kontakt", personN: "{n} Kontakte", aliases: "Spitznamen und Rufnamen", aliasHint: "Mehrere Namen? Trenne sie mit Kommas. Suche und Beziehungen finden alle davon.", company: "Firma", job_title: "Position",
     phones: "Telefon", emails: "E-Mail", addresses: "Adresse", birthday: "Geburtstag", note: "Notiz", labels: "Labels", account: "Konto", origin: "Gespeichert in den Google-Kontakten von {who}", day: "Tag", month: "Monat", year: "Jahr (optional)",
     addPhone: "Telefon hinzufügen", addEmail: "E-Mail hinzufügen", relations: "Beziehungen", addRelation: "Beziehung hinzufügen", spouse: "Ehepartner/in", partner: "Partner/in", domesticPartner: "Partner/in", child: "Kind", mother: "Mutter", father: "Vater", parent: "Elternteil", brother: "Bruder", sister: "Schwester", sibling: "Geschwister", relative: "Verwandt", friend: "Befreundet", manager: "Vorgesetzte/r", assistant: "Assistenz", employee: "Mitarbeiter/in", relFind: "Name, Adresse, Nummer", adrTitle: "Gleiche Adresse?", adrLone: "Fehlt noch bei {a}", adrTake: "Übernehmen", adrDiff: "{a} und {b} haben verschiedene Adressen. Welche gilt für beide?", adrMiss: "Bei {a} steht noch keine Adresse. Die von {b} übernehmen?", adrKeep: "Bisherige Adresse zusätzlich behalten", adrBoth: "Für beide übernehmen", adrOne: "Bei {a} eintragen", adrNo: "So lassen", relHint: "Wähle, was die Person für {who} ist. Die Gegenseite erscheint bei ihr von selbst.", links: "Profile und Links", addLink: "Profil oder Link hinzufügen", whatsapp: "WhatsApp", addAddress: "Adresse hinzufügen", street: "Straße und Hausnummer", extended: "Adresszusatz", postal_code: "PLZ", city: "Ort", country: "Land", notFound: "Auf der Karte nicht gefunden", noBirthday: "Geburtstag entfernen", noYear: "Geht auch ohne Jahr.", mobile: "Mobil", home: "Privat", work: "Arbeit", main: "Haupt", other: "Andere", profile: "Profil", homePage: "Webseite", blog: "Blog", noType: "Ohne Label",
     photo: "Foto ändern", pick: "Vom Handy oder aus Google Fotos", pickHint: "Unter Android bietet die Bildauswahl auch Google Fotos an. Dort kannst du nach Personen suchen.",
@@ -82,6 +82,7 @@ const CSS = `
 .pickadr{border:1px solid var(--line);border-radius:14px;margin-bottom:8px}.pickadr:has(:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.dlg .li.keepadr{border:0;padding:4px 16px}
 .origin{display:flex;align-items:center;justify-content:center;gap:11px;margin:30px 0 0;padding-top:20px;border-top:1px solid var(--line);font-size:13px;line-height:18px;color:var(--mute);overflow-wrap:anywhere}.origin .src .av{--s:26px}
 .row .wrap{white-space:normal}
+.co .hints{margin-top:8px}.co .hint{--mdc-icon-size:20px}
 .twins{display:flex;gap:8px;margin-top:12px}
 .adr{border:1px solid var(--line);border-radius:16px;padding:14px 14px 4px;margin-bottom:10px}.adr .f{margin-bottom:10px}.plz{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px}.plz.r{grid-template-columns:minmax(0,1fr) 130px}.warn{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;line-height:18px;color:var(--warning-color,#e0a458);--mdc-icon-size:18px}.age{min-height:20px;margin:-6px 0 6px 4px;font-size:13px;color:var(--mute)}
 .card{border:1px solid var(--line);border-radius:18px;background:var(--card-background-color);padding:14px 16px 16px;margin-bottom:14px}.card .row{padding:6px 0;min-height:52px}.card .row:hover{background:none}.why{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.why span{font-size:12.5px;line-height:18px;padding:3px 10px;border-radius:12px;background:var(--soft)}.why span:first-child{background:color-mix(in srgb,var(--acc) 26%,transparent)}
@@ -342,28 +343,37 @@ class ContactsPanel extends HTMLElement {
       ${!v.k && can.length > 1 ? `<label class="f"><span>${this.tx("account")}</span><select name="entry">${can.map((a) => `<option value="${esc(a.entry_id)}"${this._h.states[a.person]?.attributes.user_id === this._h.user?.id ? " selected" : ""}>${esc(this.who(a.entry_id))}</option>`).join("")}</select></label>` : ""}
       <div class="two">${f("given_name")}${f("family_name")}</div>${many("phones", "addPhone")}${many("emails", "addEmail")}${many("addresses", "addAddress")}${many("relations", "addRelation")}${many("links", "addLink")}
       <span class="lab">${this.tx("birthday")}</span><div class="three f"><select name="bd" aria-label="${this.tx("day")}"><option value="">${this.tx("day")}</option>${[...Array(31)].map((_, i) => `<option${b && +b.slice(-2) === i + 1 ? " selected" : ""}>${i + 1}</option>`).join("")}</select><select name="bm" aria-label="${this.tx("month")}"><option value="">${this.tx("month")}</option>${[...Array(12)].map((_, i) => `<option value="${i + 1}"${b && +b.slice(-5, -3) === i + 1 ? " selected" : ""}>${esc(new Date(2000, i, 1).toLocaleDateString(this._h.language, { month: "long" }))}</option>`).join("")}</select><input name="by" inputmode="numeric" maxlength="4" placeholder="${this.tx("year")}" aria-label="${this.tx("year")}" value="${y}"></div><p class="age"></p><button class="more" data-a="noBday">${icon("close")}${this.tx("noBirthday")}</button>
-      <label class="f"><span>${this.tx("aliases")}</span><input name="aliases" value="${esc((c.aliases || []).join(", "))}" autocomplete="off" aria-describedby="ah"></label><p class="note" id="ah">${this.tx("aliasHint")}</p><div class="two">${f("company")}${f("job_title")}</div><label class="f"><span>${this.tx("note")}</span><textarea name="note">${esc(c.note || "")}</textarea></label></div>`;
+      <label class="f"><span>${this.tx("aliases")}</span><input name="aliases" value="${esc((c.aliases || []).join(", "))}" autocomplete="off" aria-describedby="ah"></label><p class="note" id="ah">${this.tx("aliasHint")}</p><span class="lab">${this.tx("company")}</span><div class="f co"><input name="company" value="${esc(c.company || "")}" autocomplete="off" aria-label="${this.tx("company")}"><div class="hints"></div></div>${f("job_title")}<label class="f"><span>${this.tx("note")}</span><textarea name="note">${esc(c.note || "")}</textarea></label></div>`;
     const box = this.$pane.querySelector(".in"), age = () => { const d = this._bday(), e = box.querySelector(".age"); e.textContent = d ? this.date(d) : d === "" ? "" : this.tx("noYear"); box.querySelector("[data-a=noBday]").hidden = d === ""; };
     box.addEventListener("focusin", (e) => {
-      const r = e.target.closest("[data-v=relations]"); if (r) { if (e.target.tagName === "INPUT") this._hints(r); } else box.querySelectorAll(".hints").forEach((h) => { h.innerHTML = ""; });
+      const r = e.target.closest("[data-v=relations],.co"); if (r) { if (e.target.tagName === "INPUT") this._hints(r); } else box.querySelectorAll(".hints").forEach((h) => { h.innerHTML = ""; });
     });
     box.onkeydown = (e) => {
-      const r = e.target.closest("[data-v=relations]"), l = r ? [...r.querySelectorAll(".hint")] : []; if (!l.length) return;
+      const r = e.target.closest("[data-v=relations],.co"), l = r ? [...r.querySelectorAll(".hint")] : []; if (!l.length) return;
       if (e.key === "Escape") { r.querySelector(".hints").innerHTML = ""; return; }
       if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); return l[0].click(); }
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step || e.target.tagName === "SELECT") return;
       e.preventDefault(); const n = l.indexOf(e.target.closest(".hint")) + step; (l[n] || (n < 0 ? r.children[0] : l[l.length - 1])).focus();
     };
-    box.oninput = (e) => { this._dirty = true; const a = e.target.closest(".adr"); if (a) a.dataset.x = 1; const r = e.target.closest("[data-v=relations]"); if (r && e.target.tagName === "INPUT") this._hints(r); if (/^b[dmy]$/.test(e.target.name)) age(); }; age();
+    box.oninput = (e) => { this._dirty = true; const a = e.target.closest(".adr"); if (a) a.dataset.x = 1; const r = e.target.closest("[data-v=relations],.co"); if (r && e.target.tagName === "INPUT") this._hints(r); if (/^b[dmy]$/.test(e.target.name)) age(); }; age();
   }
   // Suggest contacts by name, address or phone number. While the field is empty: people who share the family name, address or number.
+  // Companies that other contacts already have, the most common ones first, so that each is spelled one way
+  _companies(row) {
+    const text = fold(row.children[0].value.trim()), found = new Map();
+    for (const x of this.contacts) if (x.company) { const k = fold(x.company), f = found.get(k) || { name: x.company, who: new Set() }; f.who.add(nameKey(x.name)); found.set(k, f); }
+    const starts = (k) => k.startsWith(text) ? 2 : k.split(/[^\p{L}\d]+/u).some((w) => w.startsWith(text)) ? 1 : 0;
+    const l = [...found].filter(([k]) => k !== text && (!text || starts(k))).sort(([a, x], [b, y]) => (text ? starts(b) - starts(a) : 0) || y.who.size - x.who.size || a.localeCompare(b)).slice(0, 5);
+    row.querySelector(".hints").innerHTML = l.map(([, f]) => `<button class="hint" data-a="company" data-n="${esc(f.name)}">${icon("domain")}<span class="t"><b>${esc(f.name)}</b><small>${esc(this.tx(f.who.size === 1 ? "person1" : "personN", { n: f.who.size }))}</small></span></button>`).join("");
+  }
   _hints(row) {
     this.$pane.querySelectorAll(".hints").forEach((h) => { if (h.parentElement !== row) h.innerHTML = ""; });
+    if (row.matches(".co")) return this._companies(row);
     const v = this.view, c = v.c, text = row.children[0].value.trim(), words = fold(text).split(/\s+/).filter(Boolean), num = /\p{L}/u.test(text) ? "" : digits(text), entry = c.source?.entry_id;
     const taken = new Set([...this.$pane.querySelectorAll("[data-v=relations]")].filter((r) => r !== row).map((r) => fold(r.children[0].value.trim())));
     const family = fold(this.$pane.querySelector("[name=family_name]").value.trim()), homes = new Set((c.addresses || []).map((a) => fold(a.value))), nums = new Set(c.phones.map((x) => digits(x.value).slice(-7)).filter((x) => x.length === 7));
     const rate = (x) => {
-      const n = fold(x.name).split(/\s+/), near = (family && fold(x.family_name || "") === family ? 2 : 0) + (x.addresses.some((a) => homes.has(fold(a.value))) ? 3 : 0) + (x.phones.some((y) => nums.has(digits(y.value).slice(-7))) ? 3 : 0);
+      const n = fold([x.name, ...x.aliases].join(" ")).split(/\s+/), near = (family && fold(x.family_name || "") === family ? 2 : 0) + (x.addresses.some((a) => homes.has(fold(a.value))) ? 3 : 0) + (x.phones.some((y) => nums.has(digits(y.value).slice(-7))) ? 3 : 0);
       if (!text) return near;
       if (num.length > 2 && x.phones.some((y) => digits(y.value).includes(num))) return 20 + near;
       if (words.every((w) => n.some((m) => m.startsWith(w)))) return 30 + near;
@@ -559,6 +569,7 @@ class ContactsPanel extends HTMLElement {
       case "askHome": return this._sameHome(v.k, [this.get(d.k)]);
       case "noHome": this._dialog(); return this._home.next();
       case "takeHome": return this._takeHome();
+      case "company": { const r = el.closest(".co"); r.children[0].value = d.n; r.querySelector(".hints").innerHTML = ""; this._dirty = true; this.$pane.querySelector("[name=job_title]").focus({ preventScroll: true }); return; }
       case "hint": { const r = el.closest(".val"); r.children[0].value = d.n; r.querySelector("select").focus({ preventScroll: true }); r.querySelector(".hints").innerHTML = ""; this._dirty = true; return; }
       case "openRel": return this._go({ n: "contact", k: d.k, back: v });
       case "noBday": for (const n of ["bd", "bm", "by"]) { const e = this.$pane.querySelector(`[name=${n}]`); e.value = ""; e.dispatchEvent(new Event("input", { bubbles: true })); } return;
