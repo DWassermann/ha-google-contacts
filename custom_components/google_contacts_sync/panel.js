@@ -52,7 +52,8 @@ const NETS = [["instagram.com", "Instagram", "instagram"], ["linkedin.com", "Lin
 const keyOf = (c) => c.source.entry_id + "/" + c.id;
 
 const CSS = `
-:host{display:block;height:100dvh;overflow:hidden;background:var(--primary-background-color);color:var(--primary-text-color);font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);font-size:15px;line-height:21px;-webkit-tap-highlight-color:transparent;
+/* Home Assistant pads the page by these insets, so take them off or the page slides under the status bar */
+:host{display:block;height:calc(100dvh - var(--safe-area-inset-top,0px) - var(--safe-area-inset-bottom,0px));overflow:hidden;background:var(--primary-background-color);color:var(--primary-text-color);font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);font-size:15px;line-height:21px;-webkit-tap-highlight-color:transparent;
   --line:color-mix(in srgb,var(--primary-text-color) 13%,transparent);--soft:color-mix(in srgb,var(--primary-text-color) 7%,transparent);--mute:var(--secondary-text-color);--acc:var(--primary-color)}
 *{box-sizing:border-box}button,input,select,textarea{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}[hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -108,6 +109,7 @@ class ContactsPanel extends HTMLElement {
   tx(k, v = {}) { return (this.t[k] ?? k).replace(/\{(\w+)\}/g, (m, n) => v[n] ?? m); }
 
   _start() {
+    this._colors();
     const r = this.shadowRoot;
     if (!this.$app) {
       r.innerHTML = `<style>${CSS}</style><div class="root" style="height:100%"><div class="app"><div class="list"><div class="top"><div class="bar"><button class="ib" data-a="menu" aria-label="${this.tx("menu")}">${icon("menu")}</button><input class="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${this.tx("search")}" aria-label="${this.tx("search")}"><button class="ib" data-a="refresh" aria-label="${this.tx("sync")}">${icon("sync")}</button><button class="ib" data-a="add" aria-label="${this.tx("add")}">${icon("account-plus-outline")}</button></div><div class="chips"></div></div><div class="rows"></div></div><div class="pane" hidden></div><div class="over" hidden></div><div class="toast" role="status" hidden></div></div></div>`;
@@ -122,16 +124,18 @@ class ContactsPanel extends HTMLElement {
       this.$app.addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.remove(); }, true);
       this.$app.addEventListener("keydown", (e) => { if (e.key === "Escape" && !this.$over.hidden) this._dialog(); });
     }
-    this._ro = new ResizeObserver(() => { this._height(); const w = this.clientWidth >= 760; if (w !== this.wide) { this.wide = w; this.$root.classList.toggle("wide", w); this._show(); } });
+    this._ro = new ResizeObserver(() => { const w = this.clientWidth >= 760; if (w !== this.wide) { this.wide = w; this.$root.classList.toggle("wide", w); this._show(); } });
     this._ro.observe(this);
     this._pop = () => { if (this._deep) { this._deep = false; this._close(true); } };
     addEventListener("popstate", this._pop);
     this._subscribe(); this._list();
   }
-  // Fill what is left of the window, whatever Home Assistant puts around the page. The lists scroll inside.
-  _height() {
-    const top = Math.max(0, Math.round(this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0)));
-    if (top !== this._topPx) { this._topPx = top; this.style.height = `calc(100dvh - ${top}px - var(--safe-area-inset-bottom, 0px))`; }
+  // Colours from a scheme that dashboards keep in this browser. Without a dashboard open, nothing else applies them here.
+  _colors() {
+    if (getComputedStyle(document.documentElement).getPropertyValue("--fs-text")) return;
+    let c; try { c = JSON.parse(localStorage.getItem("farbschema")); } catch (e) { return; }
+    const to = { hintergrund: ["--primary-background-color", "--text-primary-color"], flaeche: ["--card-background-color"], text: ["--primary-text-color"], nebentext: ["--secondary-text-color"], akzent: ["--primary-color"], rot: ["--error-color"], orange: ["--warning-color"] };
+    for (const [k, l] of Object.entries(to)) if (/^#[0-9a-f]{6}$/i.test(c?.[k])) for (const v of l) (this.parentElement || this).style.setProperty(v, c[k]);
   }
   _subscribe() {
     this.state = "loading";
