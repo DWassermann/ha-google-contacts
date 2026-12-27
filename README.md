@@ -6,7 +6,9 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 
 ## What you get
 
-- A **Contacts** page in the sidebar: search, call, text, email, open the address in Google Maps, add, edit and delete
+- A **Contacts** page in the sidebar: search, call, text, open a WhatsApp chat, email, open the address in Google Maps, add, edit and delete
+- **Relationships** such as spouse, child or father, saved in Google. The other side, and brothers and sisters, are worked out from them
+- **Social profiles and links**
 - **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
 - **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one
 - **Comparing accounts**: when two accounts have the same person, see what each one lacks and copy the details you choose. Contacts are never copied as a whole, and notes and labels stay private

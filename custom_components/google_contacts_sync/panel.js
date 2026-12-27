@@ -8,7 +8,7 @@ const TEXT = {
     call: "Call", message: "Message", email: "Email", route: "Map", edit: "Edit", remove: "Delete", back: "Back", menu: "Menu", add: "New contact",
     save: "Save", cancel: "Cancel", given_name: "First name", family_name: "Last name", nickname: "Nickname", company: "Company", job_title: "Job title",
     phones: "Phone", emails: "Email", addresses: "Address", birthday: "Birthday", note: "Note", labels: "Labels", account: "Account", day: "Day", month: "Month", year: "Year (optional)",
-    addPhone: "Add phone", addEmail: "Add email", addAddress: "Add address", mobile: "Mobile", home: "Home", work: "Work", main: "Main", other: "Other", noType: "No label",
+    addPhone: "Add phone", addEmail: "Add email", relations: "Relationships", addRelation: "Add relationship", spouse: "Spouse", partner: "Partner", domesticPartner: "Partner", child: "Child", mother: "Mother", father: "Father", parent: "Parent", brother: "Brother", sister: "Sister", sibling: "Sibling", relative: "Relative", friend: "Friend", manager: "Manager", assistant: "Assistant", employee: "Employee", relHint: "Choose what the person is to {who}. The other side shows up on their page by itself.", links: "Profiles and links", addLink: "Add profile or link", whatsapp: "WhatsApp", addAddress: "Add address", street: "Street and number", extended: "Additional line", postal_code: "Postcode", city: "Town", country: "Country", notFound: "Not found on the map", noBirthday: "Remove birthday", noYear: "Without a year is fine too.", mobile: "Mobile", home: "Home", work: "Work", main: "Main", other: "Other", profile: "Profile", homePage: "Website", blog: "Blog", noType: "No label",
     photo: "Change photo", pick: "Choose from phone or Google Photos", pickHint: "On Android, the picture chooser also offers Google Photos, where you can search for people.",
     take: "Use this photo", from: "Photo from {who}", removePhoto: "Remove photo", crop: "Move and zoom", zoom: "Zoom",
     merge: "Merge", mergeWith: "Merge with …", mergePick: "Choose the contact to merge with", tidy: "Tidy up", dup1: "1 possible duplicate", dups: "{n} possible duplicates", ph1: "1 photo suggestion",
@@ -26,7 +26,7 @@ const TEXT = {
     call: "Anrufen", message: "Nachricht", email: "E-Mail", route: "Karte", edit: "Bearbeiten", remove: "Löschen", back: "Zurück", menu: "Menü", add: "Neuer Kontakt",
     save: "Speichern", cancel: "Abbrechen", given_name: "Vorname", family_name: "Nachname", nickname: "Spitzname", company: "Firma", job_title: "Position",
     phones: "Telefon", emails: "E-Mail", addresses: "Adresse", birthday: "Geburtstag", note: "Notiz", labels: "Labels", account: "Konto", day: "Tag", month: "Monat", year: "Jahr (optional)",
-    addPhone: "Telefon hinzufügen", addEmail: "E-Mail hinzufügen", addAddress: "Adresse hinzufügen", mobile: "Mobil", home: "Privat", work: "Arbeit", main: "Haupt", other: "Andere", noType: "Ohne Label",
+    addPhone: "Telefon hinzufügen", addEmail: "E-Mail hinzufügen", relations: "Beziehungen", addRelation: "Beziehung hinzufügen", spouse: "Ehepartner/in", partner: "Partner/in", domesticPartner: "Partner/in", child: "Kind", mother: "Mutter", father: "Vater", parent: "Elternteil", brother: "Bruder", sister: "Schwester", sibling: "Geschwister", relative: "Verwandt", friend: "Befreundet", manager: "Vorgesetzte/r", assistant: "Assistenz", employee: "Mitarbeiter/in", relHint: "Wähle, was die Person für {who} ist. Die Gegenseite erscheint bei ihr von selbst.", links: "Profile und Links", addLink: "Profil oder Link hinzufügen", whatsapp: "WhatsApp", addAddress: "Adresse hinzufügen", street: "Straße und Hausnummer", extended: "Adresszusatz", postal_code: "PLZ", city: "Ort", country: "Land", notFound: "Auf der Karte nicht gefunden", noBirthday: "Geburtstag entfernen", noYear: "Geht auch ohne Jahr.", mobile: "Mobil", home: "Privat", work: "Arbeit", main: "Haupt", other: "Andere", profile: "Profil", homePage: "Webseite", blog: "Blog", noType: "Ohne Label",
     photo: "Foto ändern", pick: "Vom Handy oder aus Google Fotos", pickHint: "Unter Android bietet die Bildauswahl auch Google Fotos an. Dort kannst du nach Personen suchen.",
     take: "Foto übernehmen", from: "Foto von {who}", removePhoto: "Foto entfernen", crop: "Verschieben und zoomen", zoom: "Zoom",
     merge: "Zusammenführen", mergeWith: "Zusammenführen mit …", mergePick: "Wähle den Kontakt zum Zusammenführen", tidy: "Aufräumen", dup1: "1 mögliche Dublette", dups: "{n} mögliche Dubletten", ph1: "1 Fotovorschlag",
@@ -42,15 +42,21 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const fold = (s) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/([aou])e/g, "$1");
 const digits = (s) => s.replace(/\D/g, "").replace(/^0+/, "");
 const icon = (n) => `<ha-icon icon="mdi:${n}"></ha-icon>`;
-const TYPES = { phones: ["mobile", "home", "work", "main", "other"], emails: ["home", "work", "other"], addresses: ["home", "work", "other"] };
+const TYPES = { phones: ["mobile", "home", "work", "main", "other"], emails: ["home", "work", "other"], addresses: ["home", "work", "other"], links: ["profile", "homePage", "blog", "work", "other"], relations: ["spouse", "partner", "child", "mother", "father", "parent", "brother", "sister", "relative", "friend", "manager", "assistant"] };
+// What a contact is to someone who says "this is my …"
+const INVERSE = { spouse: "spouse", partner: "partner", domesticPartner: "partner", child: "parent", mother: "child", father: "child", parent: "child", brother: "sibling", sister: "sibling", sibling: "sibling", relative: "relative", friend: "friend", manager: "employee", assistant: "manager" };
+const PARENTS = ["mother", "father", "parent"];
+// Calling codes, to turn a national number into the international one that WhatsApp needs
+const CODES = { DE: 49, AT: 43, CH: 41, LI: 423, LU: 352, NL: 31, BE: 32, FR: 33, IT: 39, ES: 34, PT: 351, GB: 44, IE: 353, DK: 45, SE: 46, NO: 47, FI: 358, PL: 48, CZ: 420, US: 1, CA: 1, AU: 61, NZ: 64 };
+const NETS = [["instagram.com", "Instagram", "instagram"], ["linkedin.com", "LinkedIn", "linkedin"], ["facebook.com", "Facebook", "facebook"], ["xing.com", "Xing", "account-tie-outline"], ["youtube.com", "YouTube", "youtube"], ["github.com", "GitHub", "github"], ["tiktok.com", "TikTok", "music-note"], ["t.me", "Telegram", "send"], ["x.com", "X", "twitter"], ["twitter.com", "X", "twitter"], ["snapchat.com", "Snapchat", "snapchat"]];
 const keyOf = (c) => c.source.entry_id + "/" + c.id;
 
 const CSS = `
-:host{display:block;height:100%;background:var(--primary-background-color);color:var(--primary-text-color);font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);font-size:15px;line-height:21px;-webkit-tap-highlight-color:transparent;
+:host{display:block;height:100dvh;overflow:hidden;background:var(--primary-background-color);color:var(--primary-text-color);font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);font-size:15px;line-height:21px;-webkit-tap-highlight-color:transparent;
   --line:color-mix(in srgb,var(--primary-text-color) 13%,transparent);--soft:color-mix(in srgb,var(--primary-text-color) 7%,transparent);--mute:var(--secondary-text-color);--acc:var(--primary-color)}
 *{box-sizing:border-box}button,input,select,textarea{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}[hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.app{display:grid;grid-template-columns:100%;height:100%;overflow:hidden;position:relative}.wide .app{grid-template-columns:minmax(300px,38%) 1fr}
+.app{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:100%;height:100%;overflow:hidden;position:relative}.wide .app{grid-template-columns:minmax(300px,38%) 1fr}
 .list,.pane{overflow-y:auto;height:100%;min-width:0;overscroll-behavior:contain}.wide .list{border-right:1px solid var(--line)}
 .app:not(.wide *) .pane{position:absolute;inset:0;background:var(--primary-background-color);z-index:3}
 .top{position:sticky;top:0;z-index:2;background:var(--primary-background-color);padding:10px 12px 8px}.bar{display:flex;gap:8px;align-items:center}
@@ -63,10 +69,12 @@ const CSS = `
 .src{display:flex}.src .av{--s:20px}.src .av+.av{margin-left:-7px}
 .pane .in{max-width:620px;margin:0 auto;padding:0 18px 48px}.head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:6px 0 18px}.head h1{margin:12px 0 0;font-size:25px;line-height:31px;font-weight:600;overflow-wrap:anywhere}.head p{margin:0;color:var(--mute);overflow-wrap:anywhere}
 .ph{position:relative;border-radius:50%}.ph .cam{position:absolute;right:-2px;bottom:-2px;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:var(--acc);color:var(--text-primary-color,#fff);--mdc-icon-size:20px}
-.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;border-radius:16px;background:var(--soft);color:inherit;text-decoration:none;font-size:13px;line-height:17px;font-weight:500;--mdc-icon-size:22px;text-align:center}.act.off{opacity:.35;pointer-events:none}
+.acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:18px}.act{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;border-radius:16px;background:var(--soft);color:inherit;text-decoration:none;font-size:12px;line-height:16px;font-weight:500;--mdc-icon-size:22px;text-align:center}.act.off{opacity:.35;pointer-events:none}
 .box{border:1px solid var(--line);border-radius:16px;background:var(--card-background-color);margin-bottom:14px;overflow:hidden}.li{display:flex;align-items:center;gap:14px;min-height:54px;padding:9px 16px;color:inherit;text-decoration:none;width:100%;text-align:left;--mdc-icon-size:21px}.li+.li{border-top:1px solid var(--line)}.in .li>input{flex:none;width:21px;height:21px;min-height:0;margin:0;accent-color:var(--acc)}label.li{cursor:pointer}.li>ha-icon{flex:none;color:var(--mute)}.li .t{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-line}.li small{display:block;font-size:13px;line-height:17px;color:var(--mute)}
 .btn{min-height:44px;padding:0 20px;border-radius:22px;background:var(--soft);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;--mdc-icon-size:19px}.btn.p{background:var(--acc);color:var(--text-primary-color,#fff)}.btn.d{color:var(--error-color)}.btn[disabled]{opacity:.45;cursor:default}.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.btns.e{justify-content:flex-end}
 .f{display:block;margin-bottom:12px}.f>span,.lab{display:block;font-size:13px;color:var(--mute);margin:0 0 5px 4px}.in input,.in select,.in textarea,.dlg select{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card-background-color);padding:0 13px}.in textarea{padding:11px 13px;min-height:90px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.three{display:grid;grid-template-columns:1fr 1.5fr 1.4fr;gap:10px}.val{display:grid;grid-template-columns:minmax(0,1fr) 112px 44px;gap:6px;margin-bottom:8px}.more{color:var(--primary-text-color);min-height:40px;padding:0 6px;display:flex;align-items:center;gap:7px;font-weight:500;margin-bottom:8px;--mdc-icon-size:19px}
+.val[data-v=relations]{grid-template-columns:minmax(0,1fr) 140px 44px}.hints{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.hints:empty{display:none}.hints .chip{max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis}
+.adr{border:1px solid var(--line);border-radius:16px;padding:14px 14px 4px;margin-bottom:10px}.adr .f{margin-bottom:10px}.plz{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px}.plz.r{grid-template-columns:minmax(0,1fr) 130px}.warn{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;line-height:18px;color:var(--warning-color,#e0a458);--mdc-icon-size:18px}.age{min-height:20px;margin:-6px 0 6px 4px;font-size:13px;color:var(--mute)}
 .card{border:1px solid var(--line);border-radius:18px;background:var(--card-background-color);padding:14px 16px 16px;margin-bottom:14px}.card .row{padding:6px 0;min-height:52px}.card .row:hover{background:none}.why{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.why span{font-size:12.5px;line-height:18px;padding:3px 10px;border-radius:12px;background:var(--soft)}.why span:first-child{background:color-mix(in srgb,var(--acc) 26%,transparent)}
 .opt{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}.opt button{min-height:44px;border:1.5px solid var(--line);border-radius:14px;padding:6px 14px;text-align:left}.opt button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}.opt.pics button{padding:4px;border-radius:50%}
 .note{color:var(--mute);font-size:13.5px;line-height:19px;margin:0 0 14px}.mid{padding:70px 24px;text-align:center;color:var(--mute)}h2{font-size:17px;line-height:23px;margin:20px 0 10px;font-weight:600}
@@ -113,17 +121,22 @@ class ContactsPanel extends HTMLElement {
       this.$app.addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.remove(); }, true);
       this.$app.addEventListener("keydown", (e) => { if (e.key === "Escape" && !this.$over.hidden) this._dialog(); });
     }
-    this._ro = new ResizeObserver(() => { const w = this.clientWidth >= 760; if (w !== this.wide) { this.wide = w; this.$root.classList.toggle("wide", w); this._show(); } });
+    this._ro = new ResizeObserver(() => { this._height(); const w = this.clientWidth >= 760; if (w !== this.wide) { this.wide = w; this.$root.classList.toggle("wide", w); this._show(); } });
     this._ro.observe(this);
     this._pop = () => { if (this._deep) { this._deep = false; this._close(true); } };
     addEventListener("popstate", this._pop);
     this._subscribe(); this._list();
   }
+  // Fill what is left of the window, whatever Home Assistant puts around the page. The lists scroll inside.
+  _height() {
+    const top = Math.max(0, Math.round(this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0)));
+    if (top !== this._topPx) { this._topPx = top; this.style.height = `calc(100dvh - ${top}px - var(--safe-area-inset-bottom, 0px))`; }
+  }
   _subscribe() {
     this.state = "loading";
     this._unsub = this._h.connection.subscribeMessage((m) => {
       this.state = "ok"; this.accounts = m.accounts;
-      this.contacts = m.contacts; for (const c of m.contacts) c.find = null;
+      this.contacts = m.contacts; for (const c of m.contacts) { c.find = null; c.links ||= []; c.relations ||= []; }
       this._list(); if (this.view.n === "contact") this._show();
       clearTimeout(this._st); this._st = setTimeout(() => this._suggest(), 400);
     }, { type: D + "/subscribe" });
@@ -158,7 +171,35 @@ class ContactsPanel extends HTMLElement {
     const next = m - 1 > now.getMonth() || (m - 1 === now.getMonth() && d >= now.getDate());
     return s + " · " + this.tx(next ? "years" : "age", { n: now.getFullYear() - y });
   }
-  type(t) { return this.t[t] && [...TYPES.phones, "other"].includes(t) ? this.t[t] : t; }
+  // Only http and https links are ever opened, whatever is saved in the contact.
+  link(v) {
+    let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(v) ? v : "https://" + v); } catch (e) { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    const host = u.hostname.replace(/^www\./, ""), n = NETS.find(([d]) => host === d || host.endsWith("." + d));
+    return { u: u.href, icon: n?.[2] || "link-variant", name: n?.[1] || "", show: host + u.pathname.replace(/\/$/, "") };
+  }
+  // The number in the form wa.me needs, or "" if the country is unknown
+  wa(p) {
+    const code = CODES[this.accounts[0]?.country], n = p.replace(/\(0\)/, "").replace(/[^\d+]/g, "");
+    if (n.startsWith("+")) return n.slice(1); if (n.startsWith("00")) return n.slice(2);
+    if (!code || n.length < 7) return ""; return n.startsWith("0") ? code + n.slice(code === 39 ? 0 : 1) : code === 1 && n.length === 10 ? "1" + n : "";
+  }
+  // Google stores relationships as plain names, so look for the contact with that name, in the same account first.
+  named(name, entry) { const n = fold(name.trim()), l = this.contacts.filter((c) => fold(c.name) === n), own = l.filter((c) => c.source.entry_id === entry); return own.length === 1 ? own[0] : !own.length && l.length === 1 ? l[0] : null; }
+  // Everyone related to a contact: what is saved on it, what others say about it, and brothers and sisters through the same parents
+  related(c) {
+    const e = c.source.entry_id, out = [], seen = new Set([keyOf(c)]);
+    const add = (o, name, t, calc) => { const k = o ? keyOf(o) : "n:" + fold(name); if (seen.has(k)) return; seen.add(k); out.push({ o, name: o?.name || name, t, calc }); };
+    for (const r of c.relations) add(this.named(r.value, e), r.value, r.type);
+    const back = (x, f) => { const n = fold(x.name); for (const o of this.contacts) if (o !== x && o.source.entry_id === x.source.entry_id) for (const r of o.relations) if (fold(r.value) === n && this.named(r.value, e) === x) f(o, r.type); };
+    back(c, (o, t) => INVERSE[t] && add(o, "", INVERSE[t], true));
+    for (const p of out.filter((r) => r.o && PARENTS.includes(r.t)).map((r) => r.o)) {
+      for (const r of p.relations) if (r.type === "child") add(this.named(r.value, e), r.value, "sibling", true);
+      back(p, (o, t) => PARENTS.includes(t) && add(o, "", "sibling", true));
+    }
+    return out;
+  }
+  type(t) { return this.t[t] && [...Object.values(TYPES).flat(), ...Object.keys(INVERSE), "employee"].includes(t) ? this.t[t] : t; }
 
   // ---- list
   _chips() {
@@ -224,49 +265,68 @@ class ContactsPanel extends HTMLElement {
   _top(right = "") { return `<div class="top bar"><button class="ib" data-a="close" aria-label="${this.tx("back")}">${icon("arrow-left")}</button><span style="flex:1"></span>${right}</div>`; }
   _contactView(v) {
     const c = this.get(v.k); if (!c) return this._close();
-    const a = this.account(c.source.entry_id), ed = a.can_edit, tel = c.phones[0]?.value, mail = c.emails[0]?.value, ort = c.addresses[0]?.value;
+    const a = this.account(c.source.entry_id), ed = a.can_edit, tel = c.phones[0]?.value, mail = c.emails[0]?.value, ort = c.addresses[0]?.value, wa = this.wa((c.phones.find((p) => p.type === "mobile") || c.phones[0])?.value || ""), rel = this.related(c);
     const t = (p) => "tel:" + p.replace(/[^\d+*#]/g, ""), m = (p) => "sms:" + p.replace(/[^\d+*#]/g, ""), g = (p) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p);
     const act = (u, i, l) => `<a class="act${u ? "" : " off"}"${u ? ` href="${esc(u)}"${u.startsWith("https") ? ' target="_blank" rel="noopener noreferrer"' : ""}` : ' aria-disabled="true"'}>${icon(i)}${this.tx(l)}</a>`;
     const li = (u, i, x) => `<a class="li" href="${esc(u)}"${u.startsWith("https") ? ' target="_blank" rel="noopener noreferrer"' : ""}>${icon(i)}<span class="t">${esc(x.value)}${x.type ? `<small>${esc(this.type(x.type))}</small>` : ""}</span></a>`;
     const box = (h) => (h ? `<div class="box">${h}</div>` : ""), hint = this.sug.photos.find((s) => s.entry_id === c.source.entry_id && s.contact_id === c.id);
     this.$pane.innerHTML = this._top(ed ? `<button class="ib" data-a="edit" aria-label="${this.tx("edit")}">${icon("pencil-outline")}</button><button class="ib" data-a="askDelete" aria-label="${this.tx("remove")}">${icon("trash-can-outline")}</button>` : "")
       + `<div class="in"><div class="head"><div class="ph">${this.avatar(c, 128)}${ed ? `<button class="cam" data-a="photo" aria-label="${this.tx("photo")}">${icon("camera-outline")}</button>` : ""}</div><h1>${esc(c.name)}</h1>${c.nickname ? `<p>„${esc(c.nickname)}“</p>` : ""}${c.company || c.job_title ? `<p>${esc([c.job_title, c.company].filter(Boolean).join(" · "))}</p>` : ""}</div>
-      <div class="acts">${act(tel && t(tel), "phone", "call")}${act(tel && m(tel), "message-text", "message")}${act(mail && "mailto:" + mail, "email", "email")}${act(ort && g(ort), "map-marker", "route")}</div>`
+      <div class="acts">${act(tel && t(tel), "phone", "call")}${act(tel && m(tel), "message-text", "message")}${act(wa && "https://wa.me/" + wa, "whatsapp", "whatsapp")}${act(mail && "mailto:" + mail, "email", "email")}${act(ort && g(ort), "map-marker", "route")}</div>`
       + (hint ? `<div class="card"><div class="row" style="cursor:default">${this.avatar({ name: c.name, photo: hint.photo })}<span class="t"><b>${this.tx("ph1")}</b><small>${esc(this.tx("from", { who: this.who(hint.from_entry_id) }))}</small></span><button class="btn" data-a="takePhoto">${this.tx("take")}</button></div></div>` : "")
-      + box(c.phones.map((p) => li(t(p.value), "phone-outline", p)).join("")) + box(c.emails.map((p) => li("mailto:" + p.value, "email-outline", p)).join("")) + box(c.addresses.map((p) => li(g(p.value), "map-marker-outline", p)).join(""))
+      + box(c.phones.map((p) => li(t(p.value), "phone-outline", p)).join("")) + box(c.emails.map((p) => li("mailto:" + p.value, "email-outline", p)).join("")) + box(c.addresses.map((p) => li(g(p.value), p.not_found ? "map-marker-alert-outline" : "map-marker-outline", p.not_found ? { value: p.value, type: [this.type(p.type), this.tx("notFound")].filter(Boolean).join(" · ") } : p)).join(""))
+      + (rel.length ? `<h2>${this.tx("relations")}</h2>` + box(rel.map((r) => `<${r.o ? `button data-a="openRel" data-k="${esc(keyOf(r.o))}"` : "div"} class="li">${this.avatar(r.o || { name: r.name })}<span class="t">${esc(r.name)}${r.t ? `<small>${esc(this.type(r.t))}</small>` : ""}</span>${r.o ? icon("chevron-right") : ""}</${r.o ? "button" : "div"}>`).join("")) : "")
+      + box(c.links.map((x) => { const l = this.link(x.value); return l ? `<a class="li" href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">${icon(l.icon)}<span class="t">${esc(l.name || l.show)}${l.name ? `<small>${esc(l.show)}</small>` : ""}</span></a>` : ""; }).join(""))
       + box((c.birthday ? `<div class="li">${icon("cake-variant-outline")}<span class="t">${esc(this.date(c.birthday))}</span></div>` : "") + (c.note ? `<div class="li">${icon("note-text-outline")}<span class="t">${esc(c.note)}</span></div>` : "") + (c.labels.length ? `<div class="li">${icon("label-outline")}<span class="t">${esc(c.labels.join(", "))}</span></div>` : "")
         + `<div class="li"><span class="src">${this.face(c.source.entry_id)}</span><span class="t">${esc(this.who(c.source.entry_id))}<small>${esc(c.source.account)}</small></span></div>`)
       + (ed ? `<button class="btn" data-a="mergeWith">${icon("call-merge")}${this.tx("mergeWith")}</button>` : `<p class="note">${esc(this.tx("readOnly", { who: this.who(c.source.entry_id) }))}</p>`) + "</div>";
   }
-  _val(k, v = { value: "", type: k === "phones" ? "mobile" : "home" }) {
+  _addr(v = { type: "home" }) {
+    const f = (n, more = "") => `<label class="f"><span>${this.tx(n)}</span><input data-p="${n}" value="${esc(v[n] || "")}" autocomplete="off" ${more}></label>`, known = ["", ...TYPES.addresses], all = known.includes(v.type || "") ? known : [...known, v.type];
+    return `<div class="adr" data-v="addresses" data-o="${esc(v.value || "")}">${v.not_found ? `<p class="warn">${icon("map-marker-alert-outline")}${this.tx("notFound")}</p>` : ""}${f("street")}${f("extended")}<div class="plz">${f("postal_code", 'inputmode="numeric"')}${f("city")}</div><div class="plz r">${f("country")}<label class="f"><span>${this.tx("labels")}</span><select data-p="type">${all.map((t) => `<option value="${esc(t)}"${t === (v.type || "") ? " selected" : ""}>${esc(t ? this.type(t) : this.tx("noType"))}</option>`).join("")}</select></label></div><button class="more" data-a="dropVal">${icon("trash-can-outline")}${this.tx("remove")}</button></div>`;
+  }
+  _val(k, v = { value: "", type: { phones: "mobile", links: "profile", relations: "spouse" }[k] || "home" }) {
     const known = ["", ...TYPES[k]], all = known.includes(v.type || "") ? known : [...known, v.type];
-    return `<div class="val" data-v="${k}"><input value="${esc(v.value)}" aria-label="${this.tx(k)}" ${k === "phones" ? 'type="tel"' : k === "emails" ? 'type="email" autocapitalize="off"' : ""}><select aria-label="${this.tx("labels")}">${all.map((t) => `<option value="${esc(t)}"${t === (v.type || "") ? " selected" : ""}>${esc(t ? this.type(t) : this.tx("noType"))}</option>`).join("")}</select><button class="ib" data-a="dropVal" aria-label="${this.tx("remove")}">${icon("close")}</button></div>`;
+    return `<div class="val" data-v="${k}"><input value="${esc(v.value)}" aria-label="${this.tx(k)}" ${k === "phones" ? 'type="tel"' : k === "emails" ? 'type="email" autocapitalize="off"' : k === "links" ? 'type="url" autocapitalize="off" placeholder="instagram.com/…"' : `placeholder="${this.tx("given_name")} ${this.tx("family_name")}" autocomplete="off"`}><select aria-label="${this.tx("labels")}">${all.map((t) => `<option value="${esc(t)}"${t === (v.type || "") ? " selected" : ""}>${esc(t ? this.type(t) : this.tx("noType"))}</option>`).join("")}</select><button class="ib" data-a="dropVal" aria-label="${this.tx("remove")}">${icon("close")}</button>${k === "relations" ? '<div class="hints"></div>' : ""}</div>`;
   }
   _editView(v) {
     if (v.done) return; v.done = true;
-    const c = v.k ? this.get(v.k) : { phones: [{ value: "", type: "mobile" }], emails: [], addresses: [], birthday: "" }, f = (k) => `<label class="f"><span>${this.tx(k)}</span><input name="${k}" value="${esc(c[k] || "")}" autocomplete="off"></label>`;
+    const c = v.k ? this.get(v.k) : { phones: [{ value: "", type: "mobile" }], emails: [], addresses: [], links: [], relations: [], birthday: "" }, f = (k) => `<label class="f"><span>${this.tx(k)}</span><input name="${k}" value="${esc(c[k] || "")}" autocomplete="off"></label>`;
     v.c = structuredClone(c); const b = c.birthday || "", y = b && !b.startsWith("-") ? b.slice(0, 4) : "", can = this.accounts.filter((a) => a.can_edit);
-    const many = (k, add) => `<span class="lab">${this.tx(k)}</span><div data-l="${k}">${c[k].map((x) => this._val(k, x)).join("")}</div><button class="more" data-a="addVal" data-f="${k}">${icon("plus")}${this.tx(add)}</button>`;
+    const many = (k, add) => `<span class="lab">${this.tx(k)}</span>${k === "relations" ? `<p class="note">${esc(this.tx("relHint", { who: c.given_name || c.name || "…" }))}</p>` : ""}<div data-l="${k}">${c[k].map((x) => (k === "addresses" ? this._addr(x) : this._val(k, x))).join("")}</div><button class="more" data-a="addVal" data-f="${k}">${icon("plus")}${this.tx(add)}</button>`;
     this.$pane.innerHTML = this._top(`<button class="btn p" data-a="save">${this.tx("save")}</button>`) + `<div class="in"><h2>${this.tx(v.k ? "edit" : "add")}</h2>
       ${!v.k && can.length > 1 ? `<label class="f"><span>${this.tx("account")}</span><select name="entry">${can.map((a) => `<option value="${esc(a.entry_id)}"${this._h.states[a.person]?.attributes.user_id === this._h.user?.id ? " selected" : ""}>${esc(this.who(a.entry_id))}</option>`).join("")}</select></label>` : ""}
-      <div class="two">${f("given_name")}${f("family_name")}</div>${many("phones", "addPhone")}${many("emails", "addEmail")}${many("addresses", "addAddress")}
-      <span class="lab">${this.tx("birthday")}</span><div class="three f"><input name="bd" inputmode="numeric" maxlength="2" placeholder="${this.tx("day")}" aria-label="${this.tx("day")}" value="${b ? +b.slice(-2) : ""}"><select name="bm" aria-label="${this.tx("month")}"><option value="">${this.tx("month")}</option>${[...Array(12)].map((_, i) => `<option value="${i + 1}"${b && +b.slice(-5, -3) === i + 1 ? " selected" : ""}>${esc(new Date(2000, i, 1).toLocaleDateString(this._h.language, { month: "long" }))}</option>`).join("")}</select><input name="by" inputmode="numeric" maxlength="4" placeholder="${this.tx("year")}" aria-label="${this.tx("year")}" value="${y}"></div>
+      <div class="two">${f("given_name")}${f("family_name")}</div>${many("phones", "addPhone")}${many("emails", "addEmail")}${many("addresses", "addAddress")}${many("relations", "addRelation")}${many("links", "addLink")}
+      <span class="lab">${this.tx("birthday")}</span><div class="three f"><select name="bd" aria-label="${this.tx("day")}"><option value="">${this.tx("day")}</option>${[...Array(31)].map((_, i) => `<option${b && +b.slice(-2) === i + 1 ? " selected" : ""}>${i + 1}</option>`).join("")}</select><select name="bm" aria-label="${this.tx("month")}"><option value="">${this.tx("month")}</option>${[...Array(12)].map((_, i) => `<option value="${i + 1}"${b && +b.slice(-5, -3) === i + 1 ? " selected" : ""}>${esc(new Date(2000, i, 1).toLocaleDateString(this._h.language, { month: "long" }))}</option>`).join("")}</select><input name="by" inputmode="numeric" maxlength="4" placeholder="${this.tx("year")}" aria-label="${this.tx("year")}" value="${y}"></div><p class="age"></p><button class="more" data-a="noBday">${icon("close")}${this.tx("noBirthday")}</button>
       ${f("nickname")}<div class="two">${f("company")}${f("job_title")}</div><label class="f"><span>${this.tx("note")}</span><textarea name="note">${esc(c.note || "")}</textarea></label></div>`;
-    this.$pane.querySelector(".in").oninput = () => { this._dirty = true; };
+    const box = this.$pane.querySelector(".in"), age = () => { const d = this._bday(), e = box.querySelector(".age"); e.textContent = d ? this.date(d) : d === "" ? "" : this.tx("noYear"); box.querySelector("[data-a=noBday]").hidden = d === ""; };
+    box.oninput = (e) => { this._dirty = true; const a = e.target.closest(".adr"); if (a) a.dataset.x = 1; const r = e.target.closest("[data-v=relations]"); if (r && e.target.tagName === "INPUT") this._hints(r); if (/^b[dmy]$/.test(e.target.name)) age(); }; age();
+  }
+  // Suggest contacts while a name is typed
+  _hints(row) {
+    const q = fold(row.children[0].value.trim()), c = this.view.c, l = q.length < 2 ? [] : [...new Set(this.contacts.filter((x) => x.name && x.id !== c.id && fold(x.name).split(/\s+/).concat(fold(x.name)).some((w) => w.startsWith(q))).map((x) => x.name))].filter((n) => fold(n) !== q).slice(0, 4);
+    row.querySelector(".hints").innerHTML = l.map((n) => `<button class="chip" data-a="hint" data-n="${esc(n)}">${esc(n)}</button>`).join("");
+  }
+  // The birthday as entered: "" if there is none, null if it isn't a date (yet)
+  _bday() {
+    const g = (n) => this.$pane.querySelector(`[name=${n}]`).value.trim(), d = +g("bd"), m = +g("bm"), y = g("by"), two = (n) => String(n).padStart(2, "0");
+    if (!d && !m && !y) return "";
+    const t = new Date(+y || 2000, m - 1, d);
+    if (!d || !m || t.getDate() !== d || t.getMonth() !== m - 1 || (y && (!/^(1[6-9]|20)\d\d$/.test(y) || t > new Date()))) return null;
+    return `${y || "-"}-${two(m)}-${two(d)}`;
   }
   async _save() {
     const v = this.view, p = this.$pane, val = (n) => p.querySelector(`[name=${n}]`)?.value.trim() ?? "", old = v.c, ch = {};
     for (const k of ["given_name", "family_name", "nickname", "company", "job_title", "note"]) if (val(k) !== (old[k] || "")) ch[k] = val(k);
-    for (const k of ["phones", "emails", "addresses"]) {
+    // Addresses nobody touched are sent as they were, so that Google keeps its version of them.
+    const adr = [...p.querySelectorAll(".adr")].map((e) => { const o = { value: e.dataset.x ? "" : e.dataset.o }; for (const f of e.querySelectorAll("[data-p]")) if (e.dataset.x || f.dataset.p === "type") o[f.dataset.p] = f.value.trim(); if (e.dataset.x && e.dataset.o) o.original = e.dataset.o; return o; }).filter((o) => o.value || ["street", "extended", "postal_code", "city", "country"].some((k) => o[k]));
+    if (adr.length !== old.addresses.length || p.querySelector(".adr[data-x]")) ch.addresses = adr;
+    for (const k of ["phones", "emails", "links", "relations"]) {
       const l = [...p.querySelectorAll(`[data-v=${k}]`)].map((e) => ({ value: e.children[0].value.trim(), type: e.children[1].value })).filter((x) => x.value);
       if (JSON.stringify(l) !== JSON.stringify(old[k].filter((x) => x.value).map((x) => ({ value: x.value, type: x.type || "" })))) ch[k] = l;
     }
-    const d = +val("bd"), m = +val("bm"), y = val("by"), two = (n) => String(n).padStart(2, "0");
-    if (d || m || y) {
-      const t = new Date(+y || 2000, m - 1, d); if (y && y.length === 4) t.setFullYear(+y);
-      if (!d || !m || t.getDate() !== d || t.getMonth() !== m - 1 || (y && !/^[12]\d{3}$/.test(y))) return this._say(this.tx("badDate"));
-    }
-    const b = d ? `${y || "-"}-${two(m)}-${two(d)}` : ""; if (b !== (old.birthday || "")) ch.birthday = b;
+    const b = this._bday(); if (b === null) return this._say(this.tx("badDate"));
+    if (b !== (old.birthday || "")) ch.birthday = b;
     if (!v.k && !["given_name", "family_name", "company"].some((k) => ch[k]) && !ch.phones?.length && !ch.emails?.length) return this._say(this.tx("empty"));
     if (v.k && !Object.keys(ch).length) { this._dirty = false; return this._close(); }
     const entry = v.k ? old.source.entry_id : val("entry") || this.accounts.find((a) => a.can_edit)?.entry_id;
@@ -292,7 +352,7 @@ class ContactsPanel extends HTMLElement {
   _lack(m) { return Object.entries(m).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => ({ k, v: x })) : [{ k, v }])); }
   _syncView(v) {
     if (v.done) return; v.done = true;
-    const I = { phones: "phone-outline", emails: "email-outline", addresses: "map-marker-outline", birthday: "cake-variant-outline", company: "domain", nickname: "account-outline" }, l = v.s.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id));
+    const I = { phones: "phone-outline", emails: "email-outline", addresses: "map-marker-outline", birthday: "cake-variant-outline", company: "domain", links: "link-variant", nickname: "account-outline" }, l = v.s.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id));
     if (l.some((c) => !c)) return this._close();
     v.seen = l.map((c) => c.updated);
     const line = (d, i, n) => `<label class="li"><input type="checkbox" checked data-s="${i}" data-n="${n}">${d.k === "photo" ? this.avatar({ name: l[i].name, photo: d.v }, 52) : icon(I[d.k])}<span class="t">${esc(d.k === "photo" ? this.tx("photoShort") : d.k === "birthday" ? this.date(d.v) : d.v.value ?? d.v)}${d.v.type ? `<small>${esc(this.type(d.v.type))}</small>` : ""}</span></label>`;
@@ -309,7 +369,7 @@ class ContactsPanel extends HTMLElement {
       for (const [s, n] of on) {
         if (s !== i) continue; const { k, v: d } = all[n];
         if (k === "photo") photo = true;
-        else if (typeof d === "object") (ch[k] ||= c[k].map((z) => ({ value: z.value, type: z.type || "" }))).push({ value: d.value, type: d.type || "" });
+        else if (typeof d === "object") (ch[k] ||= c[k].map((z) => ({ value: z.value, type: z.type || "" }))).push({ ...d, type: d.type || "" });
         else ch[k] = d;
       }
       const to = { entry_id: x.entry_id, contact_id: x.contact_id };
@@ -369,7 +429,10 @@ class ContactsPanel extends HTMLElement {
       case "add": return this._dirty ? null : this._go({ n: "edit" });
       case "edit": return this._go({ n: "edit", k: v.k, back: v });
       case "save": return this._save();
-      case "addVal": { const l = this.$pane.querySelector(`[data-l=${d.f}]`); l.insertAdjacentHTML("beforeend", this._val(d.f)); return l.lastElementChild.firstElementChild.focus(); }
+      case "hint": { const r = el.closest(".val"); r.children[0].value = d.n; r.querySelector(".hints").innerHTML = ""; this._dirty = true; return; }
+      case "openRel": return this._go({ n: "contact", k: d.k, back: v });
+      case "noBday": for (const n of ["bd", "bm", "by"]) { const e = this.$pane.querySelector(`[name=${n}]`); e.value = ""; e.dispatchEvent(new Event("input", { bubbles: true })); } return;
+      case "addVal": { const l = this.$pane.querySelector(`[data-l=${d.f}]`); l.insertAdjacentHTML("beforeend", d.f === "addresses" ? this._addr() : this._val(d.f)); return l.lastElementChild.querySelector("input").focus(); }
       case "tidy": return this._dirty ? null : this._go({ n: "tidy" });
       case "compare": return this._compare(g.entry_id, g.ids, { n: "tidy" });
       case "dismiss": if (await this._ws("dismiss", { entry_id: g.entry_id, ids: g.ids })) this._suggest(); return;

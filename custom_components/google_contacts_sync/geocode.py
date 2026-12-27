@@ -85,6 +85,10 @@ class Geocoder:
         place = self._places.get(address, {})
         return (place["lat"], place["lon"]) if "lat" in place else None
 
+    def is_unknown(self, address: str) -> bool:
+        """Return whether an address was looked up without success."""
+        return "lat" not in self._places.get(address, {"lat": 0})
+
     @callback
     def async_queue(self, addresses: Iterable[str]) -> None:
         """Look up every address that is not known yet."""

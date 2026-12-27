@@ -66,6 +66,41 @@ def _birthday(value: str) -> list[dict[str, Any]]:
     return [{"date": date}]
 
 
+_ADDRESS_PARTS = {
+    "street": "streetAddress",
+    "extended": "extendedAddress",
+    "postal_code": "postalCode",
+    "city": "city",
+    "country": "country",
+}
+
+
+def _new_address(
+    item: dict[str, Any],
+    rest: list[dict[str, Any]],
+    shown: Callable[[dict[str, Any]], str],
+) -> dict[str, Any]:
+    """Return an address made of parts. Google writes the full text itself."""
+    before = next(
+        (v for v in rest if item.get("original") and shown(v) == item["original"]), None
+    )
+    value: dict[str, Any] = {}
+    if before:
+        rest.remove(before)
+        # A post office box or a region isn't shown for editing, but stays.
+        value = {k: v for k, v in before.items() if k != "formattedValue"}
+        if item.get("country", "") not in (
+            value.get("country"),
+            value.get("countryCode"),
+        ):
+            value.pop("countryCode", None)
+    for part, field in _ADDRESS_PARTS.items():
+        value.pop(field, None)
+        if text := item.get(part, "").strip():
+            value[field] = text
+    return value
+
+
 def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
     """Return only the fields that the changes touch, keeping all other details in them."""
     old = contents(person)
@@ -106,27 +141,40 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
         body["birthdays"] = _birthday(changes["birthday"])
 
     def shown(value: dict[str, Any]) -> str:
-        text = value.get("formattedValue") or value.get("value") or ""
+        text = (
+            value.get("formattedValue")
+            or value.get("value")
+            or value.get("person")
+            or ""
+        )
         return ", ".join(p.strip() for p in text.splitlines() if p.strip())
 
     for key, field in (
         ("emails", "emailAddresses"),
         ("phones", "phoneNumbers"),
         ("addresses", "addresses"),
+        ("links", "urls"),
+        ("relations", "relations"),
     ):
         if key not in changes:
             continue
         rest = list(old.get(field, []))
         body[field] = []
         for item in changes[key]:
-            if not (text := item["value"].strip()):
+            text = item["value"].strip()
+            if not text and not any(
+                item.get(part, "").strip() for part in _ADDRESS_PARTS
+            ):
                 continue
             match = next((v for v in rest if shown(v) == text), None)
             if match:
                 rest.remove(match)
                 value = dict(match)
+            elif any(item.get(part, "").strip() for part in _ADDRESS_PARTS):
+                value = _new_address(item, rest, shown)
             else:
-                value = {"formattedValue" if field == "addresses" else "value": text}
+                key_of_text = {"addresses": "formattedValue", "relations": "person"}
+                value = {key_of_text.get(field, "value"): text}
             value.pop("type", None)
             if item.get("type"):
                 value["type"] = item["type"]

@@ -18,6 +18,7 @@ from .api import PERSON_FIELDS, ApiError, AuthError, PeopleApi, SyncTokenExpired
 from .const import (
     CONF_GEOCODE,
     CONF_PERSON,
+    CONTACT_FORMAT,
     DOMAIN,
     STORAGE_VERSION,
     UPDATE_INTERVAL,
@@ -27,6 +28,7 @@ from .geocode import DATA_GEOCODER
 
 _LOGGER = logging.getLogger(__name__)
 
+_FIELDS = f"{PERSON_FIELDS}#{CONTACT_FORMAT}"
 LABELS_INTERVAL = timedelta(hours=1)
 
 type ContactsConfigEntry = ConfigEntry[ContactsCoordinator]
@@ -68,7 +70,7 @@ class ContactsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     async def _async_setup(self) -> None:
         """Load the copy, unless it was made with other fields."""
         saved = await self._store.async_load()
-        if saved and saved.get("fields") == PERSON_FIELDS:
+        if saved and saved.get("fields") == _FIELDS:
             self.data = saved["contacts"]
             self.labels = saved["labels"]
             self._sync_token = saved["sync_token"]
@@ -128,7 +130,7 @@ class ContactsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     def _save(self) -> None:
         self._store.async_delay_save(
             lambda: {
-                "fields": PERSON_FIELDS,
+                "fields": _FIELDS,
                 "sync_token": self._sync_token,
                 "labels": self.labels,
                 "contacts": self.data,
@@ -153,14 +155,14 @@ class ContactsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             addresses = []
             for address in contact["addresses"]:
                 position = geocoder.get(address["value"]) if geocoder else None
-                addresses.append(
-                    address
-                    | (
-                        {"latitude": position[0], "longitude": position[1]}
-                        if position
-                        else {}
-                    )
-                )
+                if position:
+                    address = address | {
+                        "latitude": position[0],
+                        "longitude": position[1],
+                    }
+                elif geocoder and geocoder.is_unknown(address["value"]):
+                    address = address | {"not_found": True}
+                addresses.append(address)
             result.append(
                 contact
                 | {

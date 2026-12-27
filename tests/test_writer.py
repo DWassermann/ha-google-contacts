@@ -210,6 +210,57 @@ async def test_create_edit(hass, ws, google):
     assert person["addresses"][0]["type"] == "work"
     assert person["addresses"][1]["formattedValue"] == "Weg 2"
     assert person["phoneNumbers"][0]["value"] == "0171 1"
+    # An address in parts: what isn't shown stays, the old full text goes.
+    person["addresses"][0] |= {
+        "poBox": "7",
+        "countryCode": "DE",
+        "streetAddress": "Weg 1",
+    }
+    google.touch(person)
+    await ws(
+        "save",
+        contact_id=contact_id,
+        changes={
+            "addresses": [
+                {
+                    "value": "",
+                    "original": "Weg 1, 12345 Ort",
+                    "street": "Weg 3",
+                    "postal_code": "54321",
+                    "city": "Dorf",
+                    "country": "DE",
+                    "type": "home",
+                },
+                {"value": "Weg 2"},
+                {"value": "", "street": " "},
+            ]
+        },
+    )
+    person = google.people[contact_id]
+    assert {k: v for k, v in person["addresses"][0].items() if k != "metadata"} == {
+        "poBox": "7",
+        "countryCode": "DE",
+        "streetAddress": "Weg 3",
+        "postalCode": "54321",
+        "city": "Dorf",
+        "country": "DE",
+        "type": "home",
+    }
+    assert len(person["addresses"]) == 2
+    await ws(
+        "save",
+        contact_id=contact_id,
+        changes={
+            "links": [{"value": "instagram.com/x", "type": "profile"}],
+            "relations": [{"value": "Max Muster", "type": "spouse"}],
+        },
+    )
+    person = google.people[contact_id]
+    assert person["urls"][0]["value"] == "instagram.com/x"
+    assert (person["relations"][0]["person"], person["relations"][0]["type"]) == (
+        "Max Muster",
+        "spouse",
+    )
     # Someone else was faster.
     assert (
         await ws("save", contact_id=contact_id, seen=seen, changes={"note": "x"})

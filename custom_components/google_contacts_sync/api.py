@@ -26,6 +26,8 @@ PERSON_FIELDS = ",".join(
         "organizations",
         "phoneNumbers",
         "photos",
+        "relations",
+        "urls",
     )
 )
 

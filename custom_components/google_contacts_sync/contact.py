@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -52,6 +53,53 @@ def updated(person: dict[str, Any]) -> str:
     )
 
 
+_GERMAN_SPEAKING = {"de", "at", "ch", "deutschland", "germany", "österreich", "schweiz"}
+_GERMAN_STREET = re.compile(
+    r"(str\.?|straße|strasse|weg|platz|allee|gasse|ring|damm|ufer|berg|hof|feld)$", re.I
+)
+
+
+def _address(value: dict[str, Any]) -> dict[str, Any]:
+    """Return an address as one line and in parts, which are worked out if Google has none."""
+    lines = [p.strip() for p in value["formattedValue"].splitlines() if p.strip()]
+    country = value.get("country") or value.get("countryCode") or ""
+    street = value.get("streetAddress", "")
+    postal_code, city = value.get("postalCode", ""), value.get("city", "")
+    if not (street or postal_code or city):
+        rest = []
+        for part in (p.strip() for p in ",".join(lines).split(",")):
+            if part.casefold() in _GERMAN_SPEAKING:
+                country = country or part
+            elif not postal_code and (
+                match := re.fullmatch(r"(\d{4,5})\s+(\D.*)", part)
+            ):
+                postal_code, city = match.groups()
+            elif not postal_code and (
+                match := re.fullmatch(r"(\D.*?)\s+(\d{5})", part)
+            ):
+                city, postal_code = match.groups()
+            elif part:
+                rest.append(part)
+        if not city and len(rest) > 1:
+            city = rest.pop()
+        street = ", ".join(rest)
+        street = re.sub(r"^(\D+), (\d+\s?[a-zA-Z]?)$", r"\1 \2", street)
+    # Some phones write "9 Musterweg", which nobody does in German.
+    if (match := re.fullmatch(r"(\d+\s?[a-zA-Z]?)\s+(\D.*)", street)) and (
+        country.casefold() in _GERMAN_SPEAKING or _GERMAN_STREET.search(match[2])
+    ):
+        street = f"{match[2]} {match[1]}"
+    return {
+        "value": ", ".join(lines),
+        "type": value.get("type", ""),
+        "street": street,
+        "extended": value.get("extendedAddress", ""),
+        "postal_code": postal_code,
+        "city": city,
+        "country": country,
+    }
+
+
 def is_deleted(person: dict[str, Any]) -> bool:
     """Return whether this change says that the contact is gone."""
     return bool(person.get("metadata", {}).get("deleted"))
@@ -91,17 +139,19 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
         "job_title": organization.get("title", ""),
         "emails": emails,
         "phones": phones,
+        "links": [
+            {"value": v["value"], "type": v.get("type", "")}
+            for v in _own(person, "urls")
+            if v.get("value")
+        ],
+        # The type says what the named person is to this contact.
+        "relations": [
+            {"value": v["person"], "type": v.get("type", "")}
+            for v in _own(person, "relations")
+            if v.get("person")
+        ],
         "addresses": [
-            {
-                "value": ", ".join(
-                    line.strip()
-                    for line in v["formattedValue"].splitlines()
-                    if line.strip()
-                ),
-                "type": v.get("type", ""),
-            }
-            for v in _own(person, "addresses")
-            if v.get("formattedValue")
+            _address(v) for v in _own(person, "addresses") if v.get("formattedValue")
         ],
         "birthday": _birthday(person),
         "note": next((v.get("value", "") for v in _own(person, "biographies")), ""),

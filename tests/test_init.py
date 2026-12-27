@@ -187,14 +187,14 @@ async def test_two_accounts_subscribe_geocode(
 
 async def test_copy_survives_restart(hass, hass_storage, aioclient_mock, make_entry):
     entry = make_entry()
-    from custom_components.google_contacts_sync.api import PERSON_FIELDS
     from custom_components.google_contacts_sync.contact import parse
+    from custom_components.google_contacts_sync.coordinator import _FIELDS
 
     hass_storage[f"{DOMAIN}.{entry.entry_id}"] = {
         "version": 1,
         "key": f"{DOMAIN}.{entry.entry_id}",
         "data": {
-            "fields": PERSON_FIELDS,
+            "fields": _FIELDS,
             "sync_token": "old",
             "labels": {},
             "contacts": {"people/c1": parse(person(1, "Kept A"))},

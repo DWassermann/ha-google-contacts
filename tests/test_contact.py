@@ -40,7 +40,7 @@ def test_everything():
         "first@example.com",
         "second@example.com",
     ]
-    assert result["addresses"] == [
+    assert [{k: a[k] for k in ("value", "type")} for a in result["addresses"]] == [
         {"value": "Musterweg 1, 12345 Musterstadt, DE", "type": "home"}
     ]
     assert result["birthday"] == "--03-07"
@@ -62,3 +62,28 @@ def test_little():
     )
     assert year["birthday"] == "1989-12-28"
     assert year["photo"] is None
+
+
+def address(text, **fields):
+    [found] = parse(person(1, "A", addresses=[{"formattedValue": text, **fields}]))[
+        "addresses"
+    ]
+    return found["street"], found["postal_code"], found["city"], found["country"]
+
+
+def test_address_parts():
+    assert address("Weg 1\n12345 Ort\nDE") == ("Weg 1", "12345", "Ort", "DE")
+    assert address("64 Beispielstr, Ort 12345") == (
+        "Beispielstr 64",
+        "12345",
+        "Ort",
+        "",
+    )
+    assert address("Beispielweg, 19, Ort, DE") == ("Beispielweg 19", "", "Ort", "DE")
+    assert address("10 Main Road, Town") == ("10 Main Road", "", "Town", "")
+    assert address("x", streetAddress="9 Am Bach", city="Ort", countryCode="DE") == (
+        "Am Bach 9",
+        "",
+        "Ort",
+        "DE",
+    )

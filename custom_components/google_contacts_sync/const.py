@@ -17,3 +17,5 @@ CONF_GEOCODE = "geocode"
 
 UPDATE_INTERVAL = timedelta(minutes=5)
 STORAGE_VERSION = 1
+# Raise this when contact.parse returns something new, so that everything is read again.
+CONTACT_FORMAT = 3

@@ -128,6 +128,9 @@ def test_account_differences():
     }
     [found] = account_differences([a, b], {"a", "b"}, set())
     one, two = found["sides"]
+    one["missing"]["addresses"] = [
+        {k: a[k] for k in ("value", "type")} for a in one["missing"]["addresses"]
+    ]
     assert one["missing"] == {
         "phones": [{"value": "030 5555555", "type": ""}],
         "emails": [{"value": "e@example.com", "type": ""}],

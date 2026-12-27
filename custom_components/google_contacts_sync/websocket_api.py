@@ -36,6 +36,24 @@ _VALUES = [
         extra=vol.REMOVE_EXTRA,
     )
 ]
+_ADDRESSES = [
+    vol.Schema(
+        {vol.Required("value"): _TEXT}
+        | {
+            vol.Optional(key): _TEXT
+            for key in (
+                "type",
+                "original",
+                "street",
+                "extended",
+                "postal_code",
+                "city",
+                "country",
+            )
+        },
+        extra=vol.REMOVE_EXTRA,
+    )
+]
 CHANGES = vol.Schema(
     {
         vol.Optional("given_name"): _TEXT,
@@ -45,7 +63,9 @@ CHANGES = vol.Schema(
         vol.Optional("job_title"): _TEXT,
         vol.Optional("emails"): _VALUES,
         vol.Optional("phones"): _VALUES,
-        vol.Optional("addresses"): _VALUES,
+        vol.Optional("links"): _VALUES,
+        vol.Optional("relations"): _VALUES,
+        vol.Optional("addresses"): _ADDRESSES,
         vol.Optional("birthday"): vol.Any(
             "", vol.Match(r"^(\d{4}|-)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
         ),
@@ -135,6 +155,7 @@ def ws_subscribe(
                     "entry_id": e.entry_id,
                     "account": e.title,
                     "person": e.options.get(CONF_PERSON),
+                    "country": hass.config.country,
                     "can_edit": _can_edit(hass, connection, e),
                 }
                 for e in _entries(hass)

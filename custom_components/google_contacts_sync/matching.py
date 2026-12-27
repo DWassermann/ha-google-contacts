@@ -188,23 +188,37 @@ def _same_address(one: str, two: str) -> bool:
     return first <= second or second <= first
 
 
+def _same_link(one: str, two: str) -> bool:
+    first, second = (
+        re.sub(r"^https?://(www\.)?|/$", "", v.strip().casefold()) for v in (one, two)
+    )
+    return first == second
+
+
 def missing_from(contact: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
     """Return what other knows about the person that contact does not.
 
-    Notes and labels are left out: they are personal to whoever wrote them.
+    Notes, labels and relationships are left out: they are personal.
     """
     result: dict[str, Any] = {}
     for field, same in (
         ("phones", same_phone),
         ("emails", lambda a, b: a.casefold() == b.casefold()),
         ("addresses", _same_address),
+        ("links", _same_link),
     ):
         have = [v["value"] for v in contact[field]]
         new = []
         for value in other[field]:
             if not any(h == value["value"] or same(h, value["value"]) for h in have):
                 have.append(value["value"])
-                new.append({"value": value["value"], "type": value["type"]})
+                new.append(
+                    {
+                        k: v
+                        for k, v in value.items()
+                        if k not in ("latitude", "longitude", "not_found")
+                    }
+                )
         if new:
             result[field] = new
     if other["birthday"] and (
