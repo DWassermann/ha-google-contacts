@@ -1,0 +1,52 @@
+name: Release
+
+# The only way to a release: a new version on main, after all tests and security checks.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/tests.yml
+
+  security:
+    name: Security
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+
+  release:
+    name: Publish
+    needs: [tests, security]
+    if: github.ref == 'refs/heads/main' && github.repository == 'DWassermann/ha-google-contacts'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Publish the version if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version custom_components/google_contacts_sync/manifest.json)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released"
+            exit 0
+          fi
+          git archive --format=zip -o google_contacts_sync.zip HEAD:custom_components/google_contacts_sync
+          sha256sum google_contacts_sync.zip > google_contacts_sync.zip.sha256
+          gh release create "v$version" google_contacts_sync.zip google_contacts_sync.zip.sha256 \
+            --target "$GITHUB_SHA" --title "v$version" --generate-notes

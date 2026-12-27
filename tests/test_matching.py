@@ -178,3 +178,52 @@ def test_same_people():
     c = contact(3, "Erika Muster", source={"entry_id": "b"})
     assert same_people([a, b, c], set()) == []
     assert same_people([b, c], set()) == []
+
+
+def test_what_is_the_same_person():
+    from custom_components.google_contacts_sync.matching import compare
+
+    phone, mail = ["0171 1234567"], ["e@example.com"]
+
+    def score(one, two):
+        return compare(contact(1, *one), contact(2, *two))[0]
+
+    # A shared family phone alone is no proof.
+    assert score(("Erika Muster", phone), ("Max Muster", phone)) == 0
+    assert score(("Erika Muster", phone), ("Erika", phone)) == LIKELY
+    assert score(("Erika Muster", phone), ("Erika Mustre", phone)) == LIKELY
+    assert score(("", phone), ("Erika Muster", phone)) == LIKELY
+    assert score(("Erika Muster", (), mail), ("Erika Muster", (), mail)) == SURE
+    assert score(("Erika", ()), ("Erika", ())) == 0
+    different = (1980, 1, 1), (1981, 1, 1)
+    assert (
+        score(
+            ("Erika Muster", phone, (), different[0]),
+            ("Erika Muster", phone, (), different[1]),
+        )
+        == 0
+    )
+
+
+def test_links_are_compared():
+    a = contact(1, "Erika Muster", source={"entry_id": "a"})
+    b = contact(2, "Erika Muster", source={"entry_id": "b"})
+    a["links"] = [{"value": "https://www.example.com/erika/", "type": ""}]
+    b["links"] = [{"value": "example.com/erika", "type": ""}]
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+    b["links"].append({"value": "https://example.org", "type": ""})
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["sides"][0]["missing"] == {
+        "links": [{"value": "https://example.org", "type": ""}]
+    }
+
+
+def test_weak_links_do_not_join_groups():
+    phone = ["0171 1234567"]
+    people = [
+        contact(1, "Erika Muster", phone),
+        contact(2, "Erika Muster", phone),
+        contact(3, "Erika", phone),
+    ]
+    [group] = duplicates(people, set())
+    assert group["ids"] == ["people/c1", "people/c2"]

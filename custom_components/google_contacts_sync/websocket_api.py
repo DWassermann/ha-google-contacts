@@ -201,7 +201,7 @@ async def ws_locate(
         return
     try:
         position = await hass.data[DATA_GEOCODER].async_locate(msg["address"].strip())
-    except (ClientError, TimeoutError, ValueError, KeyError):
+    except ClientError, TimeoutError, ValueError, KeyError:
         connection.send_error(msg["id"], "unavailable", "OpenStreetMap did not answer")
         return
     connection.send_result(msg["id"], {"position": position})
@@ -343,7 +343,7 @@ async def ws_suggestions(
     connection.send_result(msg["id"], result)
 
 
-_IDS = vol.All([str], vol.Length(min=2, max=8))
+_IDS = vol.All([vol.All(str, vol.Length(max=100))], vol.Length(min=2, max=8))
 
 
 @_writes(
@@ -381,17 +381,21 @@ async def ws_merge(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> 
 @_writes({vol.Required("type"): f"{DOMAIN}/dismiss", vol.Required("ids"): _IDS})
 async def ws_dismiss(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
     """Remember that these are different people."""
+    writer.check_own(msg["ids"])
     await hass.data[DATA_JOURNAL].async_dismiss(msg["ids"])
 
 
 @_writes(
     {
         vol.Required("type"): f"{DOMAIN}/ignore",
-        vol.Required("key"): vol.All(str, vol.Match(r"^keep:.{1,300}$")),
+        vol.Required("key"): vol.All(
+            str, vol.Match(r"^keep:[\w/|-]{1,300}:[0-9a-f]{16}$")
+        ),
     }
 )
 async def ws_ignore(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
     """Leave the accounts as they are."""
+    writer.check_own(msg["key"].split(":")[1].split("|"))
     await hass.data[DATA_JOURNAL].async_ignore(msg["key"])
 
 

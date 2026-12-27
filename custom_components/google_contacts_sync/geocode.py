@@ -21,7 +21,8 @@ from .const import DOMAIN, STORAGE_VERSION
 _LOGGER = logging.getLogger(__name__)
 
 URL = "https://nominatim.openstreetmap.org/search"
-USER_AGENT = "HomeAssistant-GoogleContactsSync/0.1"
+# The policy also asks for a way to reach whoever wrote the application.
+USER_AGENT = "HomeAssistant-GoogleContactsSync (+https://github.com/DWassermann/ha-google-contacts)"
 # Nominatim's usage policy allows at most one request per second.
 PAUSE = 1.5
 # An address that was not found is tried again after this many days.
@@ -29,6 +30,8 @@ RETRY_DAYS = 30
 # Raise this when the queries get better, so that addresses not found so far are tried again.
 QUERIES_VERSION = 3
 SAVE_DELAY = 30
+# Any address can be looked up, so forget the oldest ones.
+MAX_PLACES = 10_000
 SIGNAL_GEOCODED = f"{DOMAIN}_geocoded"
 
 DATA_GEOCODER: HassKey[Geocoder] = HassKey(f"{DOMAIN}_geocoder")
@@ -149,7 +152,10 @@ class Geocoder:
         }
         if position:
             place |= {"lat": position[0], "lon": position[1]}
+        self._places.pop(address, None)
         self._places[address] = place
+        while len(self._places) > MAX_PLACES:
+            del self._places[next(iter(self._places))]
         self._store.async_delay_save(lambda: self._places, SAVE_DELAY)
 
     async def async_locate(self, address: str) -> tuple[float, float] | None:

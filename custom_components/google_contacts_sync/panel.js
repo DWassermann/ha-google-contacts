@@ -2,7 +2,7 @@
 const D = "google_contacts_sync";
 const TEXT = {
   en: {
-    search: "Search contacts", all: "All", noPhoto: "No photo", acTitle: "Compare accounts", acHint: "These people are in both accounts, but one of them knows more. You choose what to copy. Notes and labels stay private.", acCheck: "Complete", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Copy {n} details", copy1: "Copy 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …",
+    search: "Search contacts", all: "All", noPhoto: "No photo", acTitle: "Compare accounts", acHint: "These people are in both accounts, but one of them knows more. You choose what to copy. Notes and labels stay private.", acCheck: "Complete", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Copy {n} details", copy1: "Copy 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …", notWith: "Not in {who}’s contacts", takeC: "Add", taken: "Added to {who}’s contacts", twice: "{who} already has a contact named {name}. Add another one?", takenNote: "Notes, labels and relationships are not copied.", noPic: "Added, but without the photo.",
     noAccount: "No Google account is connected yet. Add one under Settings > Devices & services.",
     lost: "The contacts could not be loaded.", retry: "Try again",
     call: "Call", message: "Message", email: "Email", route: "Map", edit: "Edit", remove: "Delete", back: "Back", menu: "Menu", add: "New contact",
@@ -20,7 +20,7 @@ const TEXT = {
     changed_meanwhile: "The contact was changed somewhere else in the meantime. Please check it again.", google_error: "Google did not accept the change: {m}", failed: "That didn't work: {m}", badPhoto: "This picture could not be read.", badDate: "Please check the birthday.", empty: "Please enter a name, a phone number or an email address.", discard: "Discard your changes?", yes: "Discard",
   },
   de: {
-    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber eins davon weiß mehr. Du wählst aus, was übernommen wird. Notizen und Labels bleiben privat.", acCheck: "Ergänzen", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben übernehmen", copy1: "1 Angabe übernehmen", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …",
+    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber eins davon weiß mehr. Du wählst aus, was übernommen wird. Notizen und Labels bleiben privat.", acCheck: "Ergänzen", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben übernehmen", copy1: "1 Angabe übernehmen", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …", notWith: "Fehlt in den Kontakten von {who}", takeC: "Übernehmen", taken: "In die Kontakte von {who} übernommen", twice: "{who} hat schon einen Kontakt namens {name}. Trotzdem noch einen anlegen?", takenNote: "Notizen, Labels und Beziehungen werden nicht mitkopiert.", noPic: "Übernommen, aber ohne das Foto.",
     noAccount: "Es ist noch kein Google-Konto verbunden. Füge eins unter Einstellungen > Geräte & Dienste hinzu.",
     lost: "Die Kontakte konnten nicht geladen werden.", retry: "Erneut versuchen",
     call: "Anrufen", message: "Nachricht", email: "E-Mail", route: "Karte", edit: "Bearbeiten", remove: "Löschen", back: "Zurück", menu: "Menü", add: "Neuer Kontakt",
@@ -81,7 +81,7 @@ const CSS = `
 .val[data-v=relations]{grid-template-columns:minmax(0,1fr) 140px 44px}.hints{grid-column:1/-1;border:1px solid var(--line);border-radius:14px;background:var(--card-background-color);overflow:hidden;min-width:0}.hints:empty{display:none}.hint{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 12px;text-align:left}.hint+.hint{border-top:1px solid var(--line)}.hint:hover,.hint:focus-visible{background:var(--soft)}.hint .t{flex:1;min-width:0}.hint b,.hint small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hint b{font-weight:500}.hint small{font-size:12.5px;line-height:17px;color:var(--mute)}
 .pickadr{border:1px solid var(--line);border-radius:14px;margin-bottom:8px}.pickadr:has(:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.dlg .li.keepadr{border:0;padding:4px 16px}
 .origin{display:flex;align-items:center;justify-content:center;gap:11px;margin:30px 0 0;padding-top:20px;border-top:1px solid var(--line);font-size:13px;line-height:18px;color:var(--mute);overflow-wrap:anywhere}.origin .src .av{--s:26px}
-.row small.wrap{white-space:normal}
+.row .wrap{white-space:normal}
 .twins{display:flex;gap:8px;margin-top:12px}
 .adr{border:1px solid var(--line);border-radius:16px;padding:14px 14px 4px;margin-bottom:10px}.adr .f{margin-bottom:10px}.plz{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px}.plz.r{grid-template-columns:minmax(0,1fr) 130px}.warn{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;line-height:18px;color:var(--warning-color,#e0a458);--mdc-icon-size:18px}.age{min-height:20px;margin:-6px 0 6px 4px;font-size:13px;color:var(--mute)}
 .card{border:1px solid var(--line);border-radius:18px;background:var(--card-background-color);padding:14px 16px 16px;margin-bottom:14px}.card .row{padding:6px 0;min-height:52px}.card .row:hover{background:none}.why{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.why span{font-size:12.5px;line-height:18px;padding:3px 10px;border-radius:12px;background:var(--soft)}.why span:first-child{background:color-mix(in srgb,var(--acc) 26%,transparent)}
@@ -178,7 +178,7 @@ class ContactsPanel extends HTMLElement {
   mine(c) { const a = this.account(c.source.entry_id), p = this._h.states[a.person]; return (p && p.attributes.user_id === this._h.user?.id ? 2 : 0) + (a.can_edit ? 1 : 0); }
   get(k) { return this.contacts.find((c) => keyOf(c) === k); }
   account(id) { return this.accounts.find((a) => a.entry_id === id) || {}; }
-  who(id) { const a = this.account(id); return this._h.states[a.person]?.attributes.friendly_name || a.account || ""; }
+  who(id) { const a = this.account(id); return this._h.states[a.person]?.attributes.friendly_name || (a.account || "").split("@")[0]; }
   avatar(c, size) {
     const n = c.name || "?", big = size > 60 ? 400 : 100;
     const url = /^https:\/\//.test(c.photo || "") ? c.photo.replace(/=[^=/]*$/, "=s" + big) : "";
@@ -236,13 +236,15 @@ class ContactsPanel extends HTMLElement {
     this.$chips.innerHTML = (n || s.undo.length ? `<button class="chip" data-a="tidy">${icon("auto-fix")}${this.tx("tidy")}${n ? " · " + n : ""}</button>` : "")
       + chip("", this.tx("all"))
       + (this.accounts.length > 1 ? this.accounts.map((a) => chip("a:" + a.entry_id, `<span class="src">${this.face(a.entry_id)}</span>${esc(this.who(a.entry_id))}`)).join("") : "")
-      + labels.map((l) => chip("l:" + l, esc(l))).join("") + chip("p", this.tx("noPhoto"));
+      + labels.map((l) => chip("l:" + l, esc(l))).join("") + chip("p", this.tx("noPhoto"))
+      + (this._sugOk ? this.accounts.filter((a) => a.can_edit && this.accounts.length > 1).map((a) => chip("m:" + a.entry_id, esc(this.tx("lacks", { who: this.who(a.entry_id) })))).join("") : "");
   }
   _hits() {
     const words = fold(this.q).split(/\s+/).filter(Boolean), num = digits(this.q), f = this.filter;
     return this.contacts.filter((c) => {
       if (f === "p" && c.photo) return false;
       if (f.startsWith("a:") && c.source.entry_id !== f.slice(2)) return false;
+      if (f.startsWith("m:") && !this._without(c).some((a) => a.entry_id === f.slice(2))) return false;
       if (f.startsWith("l:") && !c.labels.includes(f.slice(2))) return false;
       if (!words.length) return true;
       c.find ||= fold([c.name, c.nickname, c.company, c.job_title, ...c.labels, ...c.emails.map((v) => v.value), ...c.addresses.map((v) => v.value)].join(" "));
@@ -311,6 +313,7 @@ class ContactsPanel extends HTMLElement {
     this.$pane.innerHTML = this._top(ed ? `<button class="ib" data-a="edit" aria-label="${this.tx("edit")}">${icon("pencil-outline")}</button><button class="ib" data-a="askDelete" aria-label="${this.tx("remove")}">${icon("trash-can-outline")}</button>` : "")
       + `<div class="in"><div class="head"><div class="ph">${this.avatar(c, 128)}${ed ? `<button class="cam" data-a="photo" aria-label="${this.tx("photo")}">${icon("camera-outline")}</button>` : ""}</div><h1>${esc(c.name)}</h1>${c.nickname ? `<p>„${esc(c.nickname)}“</p>` : ""}${c.company || c.job_title ? `<p>${esc([c.job_title, c.company].filter(Boolean).join(" · "))}</p>` : ""}${same.length > 1 ? `<div class="twins">${same.map((o) => `<button class="chip${o === c ? " on" : ""}" data-a="twin" data-k="${esc(keyOf(o))}" aria-pressed="${o === c}"><span class="src">${this.face(o.source.entry_id)}</span>${esc(this.who(o.source.entry_id))}</button>`).join("")}</div>` : ""}</div>
       <div class="acts">${act(tel && t(tel), "phone", "call")}${act(tel && m(tel), "message-text", "message")}${act(wa && "https://wa.me/" + wa, "whatsapp", "whatsapp")}${act(mail && "mailto:" + mail, "email", "email")}${act(ort && g(ort), "map-marker", "route")}</div>`
+      + this._without(c).map((a) => `<div class="card"><div class="row" style="cursor:default"><span class="src" style="--s:42px">${this.face(a.entry_id)}</span><span class="t"><b class="wrap">${esc(this.tx("notWith", { who: this.who(a.entry_id) }))}</b><small class="wrap">${this.tx("takenNote")}</small></span><button class="btn p" data-a="adopt" data-e="${esc(a.entry_id)}">${this.tx("takeC")}</button></div></div>`).join("")
       + (hint ? `<div class="card"><div class="row" style="cursor:default">${this.avatar({ name: c.name, photo: hint.photo })}<span class="t"><b>${this.tx("ph1")}</b><small>${esc(this.tx("from", { who: this.who(hint.from_entry_id) }))}</small></span><button class="btn" data-a="takePhoto">${this.tx("take")}</button></div></div>` : "")
       + box(c.phones.map((p) => li(t(p.value), "phone-outline", p)).join("")) + box(c.emails.map((p) => li("mailto:" + p.value, "email-outline", p)).join("")) + box(c.addresses.map((p) => li(g(p.value), p.not_found ? "map-marker-alert-outline" : "map-marker-outline", p.not_found ? { value: p.value, type: [this.type(p.type), this.tx("notFound")].filter(Boolean).join(" · ") } : p)).join(""))
       + (lone ? `<div class="card"><div class="row" style="cursor:default">${icon("home-heart")}<span class="t"><b>${esc((this._homeOf(c) || this._homeOf(lone)).value)}</b><small class="wrap">${esc(this.tx("adrLone", { a: (this._homeOf(c) ? lone : c).name }))}</small></span><button class="btn" data-a="askHome" data-k="${esc(keyOf(lone))}">${this.tx("adrTake")}</button></div></div>` : "")
@@ -469,6 +472,21 @@ class ContactsPanel extends HTMLElement {
     }
     this._say(this.tx("saved")); this._again();
   }
+  // The accounts that may be changed and don't have this person yet
+  _without(c) { const have = new Set([c, ...this.others(c)].map((o) => o.source.entry_id)); return this._sugOk ? this.accounts.filter((a) => a.can_edit && !have.has(a.entry_id)) : []; }
+  // Add someone from another account. What is personal, such as notes, stays where it is.
+  async _adopt(c, entry_id, sure) {
+    const who = this.who(entry_id);
+    if (!sure && this.contacts.some((o) => o.source.entry_id === entry_id && nameKey(o.name) === nameKey(c.name))) return this._ask(this.tx("takeC"), this.tx("twice", { who, name: c.name }), this.tx("takeC"), () => this._adopt(c, entry_id, true));
+    const changes = {};
+    for (const k of ["given_name", "family_name", "nickname", "company", "job_title", "birthday"]) if (c[k]) changes[k] = c[k];
+    for (const k of ["phones", "emails", "links"]) if (c[k].length) changes[k] = c[k].map((x) => ({ value: x.value, type: x.type || "" }));
+    if (c.addresses.length) changes.addresses = c.addresses.map(({ latitude, longitude, not_found, original, ...a }) => ({ ...a, type: a.type || "" }));
+    if (!c.given_name && !c.family_name && !c.company && c.name) changes.given_name = c.name;
+    const r = await this._ws("save", { entry_id, changes }); if (!r) return;
+    const photo = !c.own_photo || (await this._ws("photo", { entry_id, contact_id: r.contact_id, from: { entry_id: c.source.entry_id, contact_id: c.id } }));
+    this._say(photo ? this.tx("taken", { who }) : this.tx("noPic"), photo ? 2600 : 6000); this._openSoon(entry_id + "/" + r.contact_id); this._suggest();
+  }
   // Afterwards, or when something went wrong halfway: show what is still missing.
   async _again() { await this._suggest(); this._go({ n: "tidy" }); }
   async _compare(entry, ids, back) {
@@ -557,6 +575,7 @@ class ContactsPanel extends HTMLElement {
       case "undo": if (await this._ws("undo", { entry_id: d.e, backup_id: d.u })) { this._say(this.tx("undone")); this._suggest(); } return;
       case "askDelete": return this._ask(this.tx("askDelete", { who: c.name }), this.tx("askDeleteHint"), this.tx("remove"), async () => { if (await this._ws("delete", { entry_id: c.source.entry_id, contact_id: c.id })) { this._say(this.tx("deleted")); if (this.view.k === v.k) this._close(); this._suggest(); } });
       case "photo": return this._photoDialog(c);
+      case "adopt": return this._adopt(c, d.e);
       case "takePhoto": return this._takePhoto(d.i ? this.sug.photos[d.i] : this.sug.photos.find((s) => s.contact_id === c.id && s.entry_id === c.source.entry_id));
       case "pickFile": return this.$over.querySelector("input").click();
       case "removePhoto": this._dialog(); if (await this._ws("photo", { entry_id: c.source.entry_id, contact_id: c.id, remove: true })) this._say(this.tx("saved")); return;

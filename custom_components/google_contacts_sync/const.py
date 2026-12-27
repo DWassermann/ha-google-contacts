@@ -5,7 +5,7 @@ from datetime import timedelta
 DOMAIN = "google_contacts_sync"
 
 OAUTH2_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth"
-OAUTH2_TOKEN = "https://oauth2.googleapis.com/token"
+OAUTH2_TOKEN = "https://oauth2.googleapis.com/token"  # noqa: S105  # nosec B105
 USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
 PEOPLE_API = "https://people.googleapis.com/v1"
 
