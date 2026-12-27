@@ -100,6 +100,29 @@ def _address(value: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _full_name(name: dict[str, Any]) -> str:
+    """Return the name with the first name first.
+
+    Google's own display name follows how the name was typed, so it can be "Doe, Jane".
+    """
+    parts = [
+        " ".join(name[key].split())
+        for key in (
+            "honorificPrefix",
+            "givenName",
+            "middleName",
+            "familyName",
+            "honorificSuffix",
+        )
+        if name.get(key)
+    ]
+    return (
+        " ".join(p for p in parts if p)
+        or name.get("displayName")
+        or name.get("unstructuredName", "")
+    )
+
+
 def is_deleted(person: dict[str, Any]) -> bool:
     """Return whether this change says that the contact is gone."""
     return bool(person.get("metadata", {}).get("deleted"))
@@ -128,7 +151,7 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": person["resourceName"],
         "updated": updated(person),
-        "name": name.get("displayName")
+        "name": _full_name(name)
         or organization.get("name")
         or (emails[0]["value"] if emails else "")
         or (phones[0]["value"] if phones else ""),

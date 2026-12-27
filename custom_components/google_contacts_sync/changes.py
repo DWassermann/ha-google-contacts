@@ -295,26 +295,4 @@ def restored(person: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
 
 def preview(person: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     """Return how the contact will look."""
-    names = [
-        n
-        | {
-            "displayName": n.get("unstructuredName")
-            or " ".join(
-                n[k]
-                for k in (
-                    "honorificPrefix",
-                    "givenName",
-                    "middleName",
-                    "familyName",
-                    "honorificSuffix",
-                )
-                if n.get(k)
-            )
-        }
-        for n in body.get("names", [])
-    ]
-    return parse(
-        {k: v for k, v in person.items() if k not in WRITABLE_FIELDS}
-        | body
-        | {"names": names}
-    )
+    return parse({k: v for k, v in person.items() if k not in WRITABLE_FIELDS} | body)

@@ -88,3 +88,21 @@ def test_address_parts():
         "Ort",
         "DE",
     )
+
+
+def test_first_name_first():
+    name = {
+        "displayName": "Muster, Erika",
+        "givenName": "Erika ",
+        "familyName": "Muster",
+    }
+    assert parse({"resourceName": "x", "names": [name]})["name"] == "Erika Muster"
+    name |= {"honorificPrefix": "Dr.", "middleName": "Maria"}
+    assert (
+        parse({"resourceName": "x", "names": [name]})["name"]
+        == "Dr. Erika Maria Muster"
+    )
+    assert (
+        parse({"resourceName": "x", "names": [{"displayName": "Firma"}]})["name"]
+        == "Firma"
+    )

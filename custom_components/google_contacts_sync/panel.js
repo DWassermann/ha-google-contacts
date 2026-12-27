@@ -40,6 +40,8 @@ const TEXT = {
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const fold = (s) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/ß/g, "ss").replace(/([aou])e/g, "$1");
+// The words of a name in any order, so that "Doe, Jane" is "Jane Doe"
+const nameKey = (s) => fold(s).split(/[^\p{L}\d]+/u).filter(Boolean).sort().join(" ");
 const digits = (s) => s.replace(/\D/g, "").replace(/^0+/, "");
 const icon = (n) => `<ha-icon icon="mdi:${n}"></ha-icon>`;
 const TYPES = { phones: ["mobile", "home", "work", "main", "other"], emails: ["home", "work", "other"], addresses: ["home", "work", "other"], links: ["profile", "homePage", "blog", "work", "other"], relations: ["spouse", "partner", "child", "mother", "father", "parent", "brother", "sister", "relative", "friend", "manager", "assistant"] };
@@ -193,13 +195,13 @@ class ContactsPanel extends HTMLElement {
     if (!code || n.length < 7) return ""; return n.startsWith("0") ? code + n.slice(code === 39 ? 0 : 1) : code === 1 && n.length === 10 ? "1" + n : "";
   }
   // Google stores relationships as plain names, so look for the contact with that name, in the same account first.
-  named(name, entry) { const n = fold(name.trim()), l = this.contacts.filter((c) => fold(c.name) === n), own = l.filter((c) => c.source.entry_id === entry); return own.length === 1 ? own[0] : !own.length && l.length === 1 ? l[0] : null; }
+  named(name, entry) { const n = nameKey(name), l = this.contacts.filter((c) => nameKey(c.name) === n), own = l.filter((c) => c.source.entry_id === entry); return own.length === 1 ? own[0] : !own.length && l.length === 1 ? l[0] : null; }
   // Everyone related to a contact: what is saved on it, what others say about it, and brothers and sisters through the same parents
   related(c) {
     const e = c.source.entry_id, out = [], seen = new Set([keyOf(c)]);
-    const add = (o, name, t, calc) => { const k = o ? keyOf(o) : "n:" + fold(name); if (seen.has(k)) return; seen.add(k); out.push({ o, name: o?.name || name, t, calc }); };
+    const add = (o, name, t, calc) => { const k = o ? keyOf(o) : "n:" + nameKey(name); if (seen.has(k)) return; seen.add(k); out.push({ o, name: o?.name || name, t, calc }); };
     for (const r of c.relations) add(this.named(r.value, e), r.value, r.type);
-    const back = (x, f) => { const n = fold(x.name); for (const o of this.contacts) if (o !== x && o.source.entry_id === x.source.entry_id) for (const r of o.relations) if (fold(r.value) === n && this.named(r.value, e) === x) f(o, r.type); };
+    const back = (x, f) => { const n = nameKey(x.name); for (const o of this.contacts) if (o !== x && o.source.entry_id === x.source.entry_id) for (const r of o.relations) if (nameKey(r.value) === n && this.named(r.value, e) === x) f(o, r.type); };
     back(c, (o, t) => INVERSE[t] && add(o, "", INVERSE[t], true));
     for (const p of out.filter((r) => r.o && PARENTS.includes(r.t)).map((r) => r.o)) {
       for (const r of p.relations) if (r.type === "child") add(this.named(r.value, e), r.value, "sibling", true);
