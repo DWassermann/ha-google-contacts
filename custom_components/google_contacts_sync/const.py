@@ -1,0 +1,19 @@
+"""Constants for Google Contacts Sync."""
+
+from datetime import timedelta
+
+DOMAIN = "google_contacts_sync"
+
+OAUTH2_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth"
+OAUTH2_TOKEN = "https://oauth2.googleapis.com/token"
+USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
+PEOPLE_API = "https://people.googleapis.com/v1"
+
+CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts"
+OAUTH2_SCOPES = [CONTACTS_SCOPE, "openid", "email"]
+
+CONF_PERSON = "person"
+CONF_GEOCODE = "geocode"
+
+UPDATE_INTERVAL = timedelta(minutes=5)
+STORAGE_VERSION = 1

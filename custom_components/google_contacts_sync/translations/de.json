@@ -1,0 +1,76 @@
+{
+  "application_credentials": {
+    "description": "Schalte die [People API]({api_url}) in deinem Google-Cloud-Projekt ein. Lege dann unter [Anmeldedaten]({oauth_creds_url}) eine **OAuth-Client-ID** vom Typ **Webanwendung** an oder nimm die, die du schon für Google Kalender hast."
+  },
+  "config": {
+    "abort": {
+      "already_configured": "Dieses Google-Konto ist schon eingerichtet.",
+      "already_in_progress": "Die Einrichtung läuft bereits.",
+      "api_disabled": "Google verweigert den Zugriff auf die Kontakte. Schalte in deinem Google-Cloud-Projekt die People API ein, warte ein paar Minuten und versuche es noch einmal.",
+      "authorize_url_timeout": "Der Anmeldelink konnte nicht rechtzeitig erstellt werden.",
+      "cannot_connect": "Google ist nicht erreichbar. Versuche es später noch einmal.",
+      "missing_configuration": "Die Integration braucht Anmeldedaten für Anwendungen.",
+      "missing_contacts_permission": "Die Freigabe für Kontakte fehlt. Melde dich noch einmal an und setze auf der Google-Seite den Haken bei Kontakte.",
+      "missing_credentials": "Die Integration braucht Anmeldedaten für Anwendungen.",
+      "no_url_available": "Für die Anmeldung ist keine URL verfügbar.",
+      "oauth_error": "Google hat ungültige Anmeldedaten geschickt.",
+      "oauth_failed": "Google hat die Anmeldung nicht angenommen.",
+      "oauth_implementation_unavailable": "Der Anmeldedienst ist vorübergehend nicht verfügbar.",
+      "oauth_timeout": "Google hat nicht rechtzeitig geantwortet.",
+      "oauth_unauthorized": "Google hat Client-ID oder Clientschlüssel abgelehnt.",
+      "reauth_successful": "Wieder angemeldet.",
+      "user_rejected_authorize": "Die Anmeldung wurde abgelehnt: {error}",
+      "wrong_account": "Das war ein anderes Google-Konto. Melde dich mit dem Konto dieses Eintrags an."
+    },
+    "create_entry": {
+      "default": "Bei Google angemeldet."
+    },
+    "step": {
+      "pick_implementation": {
+        "title": "Anmeldedaten auswählen",
+        "data": {
+          "implementation": "Anmeldedaten"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Google akzeptiert die Anmeldung nicht mehr. Melde dich noch einmal mit demselben Konto an."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "person": "Person",
+          "geocode": "Adressen für Karten nachschlagen"
+        },
+        "data_description": {
+          "person": "Wem diese Kontakte gehören.",
+          "geocode": "Schickt jede Postadresse dieses Kontos einmal an OpenStreetMap (Nominatim), um die Position zu erhalten. Namen werden nicht gesendet."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "contacts": {
+        "name": "Kontakte",
+        "unit_of_measurement": "Kontakte"
+      }
+    }
+  },
+  "services": {
+    "search": {
+      "name": "Kontakte suchen",
+      "description": "Liefert die passenden Kontakte aus allen Konten.",
+      "fields": {
+        "query": {
+          "name": "Suchtext",
+          "description": "Name, Firma, Label, E-Mail, Telefonnummer oder Adresse. Jedes Wort muss vorkommen. Leer lassen für alle Kontakte."
+        }
+      }
+    }
+  }
+}

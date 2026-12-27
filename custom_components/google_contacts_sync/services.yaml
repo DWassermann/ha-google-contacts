@@ -1,0 +1,6 @@
+search:
+  fields:
+    query:
+      example: "Jane"
+      selector:
+        text:

@@ -1,0 +1,76 @@
+{
+  "application_credentials": {
+    "description": "Enable the [People API]({api_url}) in your Google Cloud project. Then create an **OAuth client ID** of the type **Web application** under [Credentials]({oauth_creds_url}), or use the one you already have for Google Calendar."
+  },
+  "config": {
+    "abort": {
+      "already_configured": "This Google account is already set up.",
+      "already_in_progress": "Setup is already in progress.",
+      "api_disabled": "Google refused access to the contacts. Enable the People API in your Google Cloud project, wait a few minutes and try again.",
+      "authorize_url_timeout": "Timed out creating the sign-in link.",
+      "cannot_connect": "Could not reach Google. Try again later.",
+      "missing_configuration": "The integration needs application credentials.",
+      "missing_contacts_permission": "The permission for contacts is missing. Sign in again and tick the box for contacts on Google's page.",
+      "missing_credentials": "The integration needs application credentials.",
+      "no_url_available": "No URL available for the sign-in.",
+      "oauth_error": "Google sent invalid sign-in data.",
+      "oauth_failed": "Google did not accept the sign-in.",
+      "oauth_implementation_unavailable": "The sign-in service is temporarily unavailable.",
+      "oauth_timeout": "Timed out waiting for Google.",
+      "oauth_unauthorized": "Google rejected the client ID or client secret.",
+      "reauth_successful": "Signed in again.",
+      "user_rejected_authorize": "The sign-in was declined: {error}",
+      "wrong_account": "That was a different Google account. Sign in with the account of this entry."
+    },
+    "create_entry": {
+      "default": "Signed in to Google."
+    },
+    "step": {
+      "pick_implementation": {
+        "title": "Pick credentials",
+        "data": {
+          "implementation": "Credentials"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Google no longer accepts the sign-in. Sign in again with the same account."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "person": "Person",
+          "geocode": "Look up addresses for maps"
+        },
+        "data_description": {
+          "person": "Whose contacts these are.",
+          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "contacts": {
+        "name": "Contacts",
+        "unit_of_measurement": "contacts"
+      }
+    }
+  },
+  "services": {
+    "search": {
+      "name": "Search contacts",
+      "description": "Returns the contacts that match, from every account.",
+      "fields": {
+        "query": {
+          "name": "Search text",
+          "description": "Name, company, label, email, phone number or address. Every word must match. Leave empty for all contacts."
+        }
+      }
+    }
+  }
+}

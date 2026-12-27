@@ -1,0 +1,4 @@
+{
+  "entity": { "sensor": { "contacts": { "default": "mdi:account-box-multiple" } } },
+  "services": { "search": { "service": "mdi:account-search" } }
+}
