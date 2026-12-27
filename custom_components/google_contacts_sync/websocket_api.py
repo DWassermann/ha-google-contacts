@@ -1,38 +1,98 @@
-"""Give dashboard cards the contacts, and tell them about changes."""
+"""What dashboard cards and the contacts page talk to."""
 
 from __future__ import annotations
 
+import base64
+import binascii
+from collections.abc import Awaitable, Callable
+from functools import wraps
 from typing import Any
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import (
     async_dispatcher_connect,
     async_dispatcher_send,
 )
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from .const import DOMAIN
+from .api import ApiError
+from .const import CONF_PERSON, DOMAIN
 from .coordinator import ContactsConfigEntry
 from .geocode import SIGNAL_GEOCODED
+from .matching import duplicates, photo_suggestions
+from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
+MAX_PHOTO = 3_000_000
+
+_TEXT = vol.All(str, vol.Length(max=2000))
+_VALUES = [
+    vol.Schema(
+        {vol.Required("value"): _TEXT, vol.Optional("type"): _TEXT},
+        extra=vol.REMOVE_EXTRA,
+    )
+]
+CHANGES = vol.Schema(
+    {
+        vol.Optional("given_name"): _TEXT,
+        vol.Optional("family_name"): _TEXT,
+        vol.Optional("nickname"): _TEXT,
+        vol.Optional("company"): _TEXT,
+        vol.Optional("job_title"): _TEXT,
+        vol.Optional("emails"): _VALUES,
+        vol.Optional("phones"): _VALUES,
+        vol.Optional("addresses"): _VALUES,
+        vol.Optional("birthday"): vol.Any(
+            "", vol.Match(r"^(\d{4}|-)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+        ),
+        vol.Optional("note"): vol.All(str, vol.Length(max=20000)),
+    }
+)
+
+
+@callback
+def _entries(hass: HomeAssistant) -> list[ContactsConfigEntry]:
+    return hass.config_entries.async_loaded_entries(DOMAIN)
 
 
 @callback
 def async_all_contacts(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Return the contacts of every loaded account."""
-    entries: list[ContactsConfigEntry] = hass.config_entries.async_loaded_entries(
-        DOMAIN
-    )
-    return [c for e in entries for c in e.runtime_data.async_contacts()]
+    return [c for e in _entries(hass) for c in e.runtime_data.async_contacts()]
+
+
+@callback
+def _can_edit(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    entry: ContactsConfigEntry,
+) -> bool:
+    """Administrators may change every account, everyone else only their own."""
+    if connection.user.is_admin:
+        return True
+    person = hass.states.get(entry.options.get(CONF_PERSON) or "")
+    return bool(person and person.attributes.get("user_id") == connection.user.id)
 
 
 @callback
 def async_register(hass: HomeAssistant) -> None:
-    """Register the command."""
-    websocket_api.async_register_command(hass, ws_subscribe)
+    """Register the commands."""
+    for command in (
+        ws_subscribe,
+        ws_save,
+        ws_delete,
+        ws_photo,
+        ws_suggestions,
+        ws_merge_preview,
+        ws_merge,
+        ws_dismiss,
+        ws_undo,
+    ):
+        websocket_api.async_register_command(hass, command)
 
 
 @callback
@@ -62,14 +122,26 @@ def ws_subscribe(
     msg: dict[str, Any],
 ) -> None:
     """Send all contacts now, and again after every change."""
-    last: list[dict[str, Any]] | None = None
+    last: dict[str, Any] | None = None
 
     @callback
     def send() -> None:
         nonlocal last
-        if (contacts := async_all_contacts(hass)) != last:
-            last = contacts
-            connection.send_event(msg["id"], {"contacts": contacts})
+        event = {
+            "contacts": async_all_contacts(hass),
+            "accounts": [
+                {
+                    "entry_id": e.entry_id,
+                    "account": e.title,
+                    "person": e.options.get(CONF_PERSON),
+                    "can_edit": _can_edit(hass, connection, e),
+                }
+                for e in _entries(hass)
+            ],
+        }
+        if event != last:
+            last = event
+            connection.send_event(msg["id"], event)
 
     unsubscribe = [
         async_dispatcher_connect(hass, signal, send)
@@ -84,3 +156,186 @@ def ws_subscribe(
     connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])
     send()
+
+
+type _Handler = Callable[[HomeAssistant, Writer, dict[str, Any]], Awaitable[Any]]
+
+
+def _writes(
+    schema: dict[Any, Any],
+) -> Callable[[_Handler], websocket_api.const.WebSocketCommandHandler]:
+    """Turn a function into a command for one account that the user may change."""
+
+    def decorate(func: _Handler) -> websocket_api.const.WebSocketCommandHandler:
+        @websocket_api.websocket_command(schema | {vol.Required("entry_id"): str})
+        @websocket_api.async_response
+        @wraps(func)
+        async def handler(
+            hass: HomeAssistant,
+            connection: websocket_api.ActiveConnection,
+            msg: dict[str, Any],
+        ) -> None:
+            entry = next(
+                (e for e in _entries(hass) if e.entry_id == msg["entry_id"]), None
+            )
+            if entry is None:
+                connection.send_error(msg["id"], "not_found", "Unknown account")
+                return
+            if not _can_edit(hass, connection, entry):
+                connection.send_error(
+                    msg["id"], "unauthorized", "This is someone else's account"
+                )
+                return
+            try:
+                result = await func(hass, Writer(hass, entry), msg)
+            except ChangedMeanwhile as err:
+                connection.send_error(msg["id"], "changed_meanwhile", str(err))
+            except (ApiError, UpdateFailed) as err:
+                connection.send_error(msg["id"], "google_error", str(err))
+            except HomeAssistantError as err:
+                connection.send_error(msg["id"], "failed", str(err))
+            else:
+                connection.send_result(msg["id"], result)
+
+        return handler
+
+    return decorate
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/save",
+        vol.Optional("contact_id"): str,
+        vol.Optional("seen"): str,
+        vol.Required("changes"): CHANGES,
+    }
+)
+async def ws_save(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> Any:
+    """Create or change a contact."""
+    return {
+        "contact_id": await writer.async_save(
+            msg.get("contact_id"), msg.get("seen"), msg["changes"]
+        )
+    }
+
+
+@_writes({vol.Required("type"): f"{DOMAIN}/delete", vol.Required("contact_id"): str})
+async def ws_delete(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
+    """Delete a contact."""
+    await writer.async_delete(msg["contact_id"])
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/photo",
+        vol.Required("contact_id"): str,
+        vol.Exclusive("data", "photo"): vol.All(str, vol.Length(max=MAX_PHOTO)),
+        vol.Exclusive("from", "photo"): {
+            vol.Required("entry_id"): str,
+            vol.Required("contact_id"): str,
+        },
+        vol.Exclusive("remove", "photo"): True,
+    }
+)
+async def ws_photo(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
+    """Set a photo, take over another contact's photo, or remove it."""
+    photo = None
+    if "data" in msg:
+        try:
+            photo = base64.b64decode(msg["data"], validate=True)
+        except binascii.Error as err:
+            raise HomeAssistantError("Not a valid photo") from err
+        if not photo.startswith((b"\xff\xd8\xff", b"\x89PNG")):
+            raise HomeAssistantError("Only JPEG and PNG photos work")
+    elif source := msg.get("from"):
+        for entry in _entries(hass):
+            if entry.entry_id == source["entry_id"]:
+                photo = await Writer(hass, entry).async_photo_of(source["contact_id"])
+        if photo is None:
+            raise HomeAssistantError("Unknown account")
+    elif not msg.get("remove"):
+        raise HomeAssistantError("No photo given")
+    await writer.async_set_photo(msg["contact_id"], photo)
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/suggestions"})
+@websocket_api.async_response
+async def ws_suggestions(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return duplicates, photos from other accounts, and what can be undone."""
+    entries = [e for e in _entries(hass) if _can_edit(hass, connection, e)]
+    journal = hass.data[DATA_JOURNAL]
+    own = {e.entry_id for e in entries}
+    lists = {e.entry_id: e.runtime_data.async_contacts() for e in entries}
+    everything = async_all_contacts(hass)
+    dismissed = set(journal.dismissed)
+
+    def find() -> dict[str, Any]:
+        return {
+            "duplicates": [
+                group | {"entry_id": entry_id}
+                for entry_id, contacts in lists.items()
+                for group in duplicates(contacts, dismissed)
+            ],
+            "photos": [
+                s for s in photo_suggestions(everything) if s["entry_id"] in own
+            ],
+        }
+
+    result = await hass.async_add_executor_job(find)
+    result["undo"] = [
+        {k: b[k] for k in ("id", "entry_id", "time", "action", "names")}
+        for b in journal.backups
+        if b["entry_id"] in own
+    ]
+    connection.send_result(msg["id"], result)
+
+
+_IDS = vol.All([str], vol.Length(min=2, max=8))
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/merge_preview",
+        vol.Required("ids"): _IDS,
+        vol.Optional("name_from"): str,
+    }
+)
+async def ws_merge_preview(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> Any:
+    """Return how the merged contact would look, without changing anything."""
+    return await writer.async_preview(msg["ids"], msg.get("name_from"))
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/merge",
+        vol.Required("ids"): _IDS,
+        vol.Required("seen"): {str: str},
+        vol.Optional("name_from"): str,
+        vol.Optional("photo_from"): str,
+    }
+)
+async def ws_merge(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> Any:
+    """Merge contacts."""
+    return {
+        "contact_id": await writer.async_merge(
+            msg["ids"], msg.get("name_from"), msg.get("photo_from"), msg["seen"]
+        )
+    }
+
+
+@_writes({vol.Required("type"): f"{DOMAIN}/dismiss", vol.Required("ids"): _IDS})
+async def ws_dismiss(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
+    """Remember that these are different people."""
+    await hass.data[DATA_JOURNAL].async_dismiss(msg["ids"])
+
+
+@_writes({vol.Required("type"): f"{DOMAIN}/undo", vol.Required("backup_id"): str})
+async def ws_undo(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
+    """Undo a merge or a deletion."""
+    await writer.async_undo(msg["backup_id"])

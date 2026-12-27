@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components import panel_custom
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_ACCESS_TOKEN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
@@ -11,12 +15,14 @@ from homeassistant.helpers.config_entry_oauth2_flow import (
     async_get_config_entry_implementation,
 )
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from . import services, websocket_api
 from .api import PeopleApi
 from .const import DOMAIN
 from .coordinator import ContactsConfigEntry, ContactsCoordinator, async_remove_store
 from .geocode import DATA_GEOCODER, Geocoder
+from .writer import DATA_JOURNAL, Journal
 
 PLATFORMS = [Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -28,7 +34,27 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await geocoder.async_load()
     services.async_register(hass)
     websocket_api.async_register(hass)
+    journal = hass.data[DATA_JOURNAL] = Journal(hass)
+    await journal.async_load()
+    await _async_register_panel(hass)
     return True
+
+
+async def _async_register_panel(hass: HomeAssistant) -> None:
+    """Add the contacts page to the sidebar."""
+    integration = await async_get_integration(hass, DOMAIN)
+    url = f"/{DOMAIN}/panel.js"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(url, str(Path(__file__).parent / "panel.js"), True)]
+    )
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path="contacts",
+        webcomponent_name="google-contacts-sync-panel",
+        sidebar_title="Kontakte" if hass.config.language == "de" else "Contacts",
+        sidebar_icon="mdi:account-box-multiple",
+        module_url=f"{url}?v={integration.version}",
+    )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ContactsConfigEntry) -> bool:
@@ -66,3 +92,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ContactsConfigEntry) ->
 async def async_remove_entry(hass: HomeAssistant, entry: ContactsConfigEntry) -> None:
     """Delete the account's local copy."""
     await async_remove_store(hass, entry.entry_id)
+    if journal := hass.data.get(DATA_JOURNAL):
+        await journal.async_forget(entry.entry_id)

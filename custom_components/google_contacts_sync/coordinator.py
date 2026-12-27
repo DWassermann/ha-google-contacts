@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Any
@@ -62,6 +63,7 @@ class ContactsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._labels_read: datetime | None = None
         self._sync_token: str | None = None
         self._store = _store(hass, entry.entry_id)
+        self.write_lock = asyncio.Lock()
 
     async def _async_setup(self) -> None:
         """Load the copy, unless it was made with other fields."""
@@ -96,20 +98,43 @@ class ContactsCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             else:
                 contacts[person["resourceName"]] = parse(person)
         self._sync_token = changes.sync_token
-        self._store.async_delay_save(
-            lambda: {
-                "fields": PERSON_FIELDS,
-                "sync_token": self._sync_token,
-                "labels": self.labels,
-                "contacts": contacts,
-            },
-            10,
-        )
+        self._save()
         if self.config_entry.options.get(CONF_GEOCODE):
             self.hass.data[DATA_GEOCODER].async_queue(
                 a["value"] for c in contacts.values() for a in c["addresses"]
             )
         return contacts
+
+    @callback
+    def async_apply(self, changes: dict[str, dict[str, Any] | None]) -> None:
+        """Show what was just written. Google's own change list can lag behind by minutes."""
+        contacts = dict(self.data)
+        for contact_id, person in changes.items():
+            if person is None:
+                contacts.pop(contact_id, None)
+            else:
+                contacts[contact_id] = parse(person)
+        self.async_set_updated_data(contacts)
+        self._save()
+        if self.config_entry.options.get(CONF_GEOCODE):
+            self.hass.data[DATA_GEOCODER].async_queue(
+                a["value"]
+                for p in changes
+                if p in contacts
+                for a in contacts[p]["addresses"]
+            )
+
+    @callback
+    def _save(self) -> None:
+        self._store.async_delay_save(
+            lambda: {
+                "fields": PERSON_FIELDS,
+                "sync_token": self._sync_token,
+                "labels": self.labels,
+                "contacts": self.data,
+            },
+            10,
+        )
 
     @callback
     def async_contacts(self) -> list[dict[str, Any]]:

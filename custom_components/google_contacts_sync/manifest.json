@@ -3,11 +3,11 @@
   "name": "Google Contacts Sync",
   "codeowners": ["@DWassermann"],
   "config_flow": true,
-  "dependencies": ["application_credentials", "websocket_api"],
+  "dependencies": ["application_credentials", "http", "panel_custom", "websocket_api"],
   "documentation": "https://github.com/DWassermann/ha-google-contacts",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/DWassermann/ha-google-contacts/issues",
   "requirements": [],
-  "version": "0.1.4"
+  "version": "0.2.0"
 }

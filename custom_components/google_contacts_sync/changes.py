@@ -1,0 +1,256 @@
+"""Work out what to write to Google. Nothing here talks to Google."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+from .api import WRITABLE_FIELDS
+from .contact import parse
+from .matching import phone_digits, same_phone
+
+# A contact holds only one of each of these.
+SINGLE_FIELDS = ("biographies", "birthdays", "genders", "names")
+# Google works these out itself.
+_OUTPUT_ONLY = {
+    "metadata",
+    "canonicalForm",
+    "formattedType",
+    "formattedProtocol",
+    "displayName",
+    "displayNameLastFirst",
+}
+_ANY_GROUP = "contactGroups/myContacts"
+
+
+def _clean(field: str, value: dict[str, Any]) -> dict[str, Any]:
+    keep_display_name = field == "emailAddresses"
+    value = {
+        k: v
+        for k, v in value.items()
+        if k not in _OUTPUT_ONLY or (k == "displayName" and keep_display_name)
+    }
+    if field == "names" and (value.get("givenName") or value.get("familyName")):
+        value.pop("unstructuredName", None)
+    if field == "birthdays" and value.get("date"):
+        value.pop("text", None)
+    return value
+
+
+def contents(person: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """Return everything saved on a contact, ready to be written."""
+    result: dict[str, list[dict[str, Any]]] = {}
+    for field in WRITABLE_FIELDS:
+        values = [
+            _clean(field, v)
+            for v in sorted(
+                person.get(field, []),
+                key=lambda v: not v.get("metadata", {}).get("primary", False),
+            )
+            if v.get("metadata", {}).get("source", {}).get("type", "CONTACT")
+            == "CONTACT"
+            and (field != "memberships" or "contactGroupMembership" in v)
+        ]
+        if values:
+            result[field] = values
+    return result
+
+
+def _birthday(value: str) -> list[dict[str, Any]]:
+    if not value:
+        return []
+    date = {"month": int(value[-5:-3]), "day": int(value[-2:])}
+    if not value.startswith("-"):
+        date["year"] = int(value[:4])
+    return [{"date": date}]
+
+
+def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+    """Return only the fields that the changes touch, keeping all other details in them."""
+    old = contents(person)
+    body: dict[str, Any] = {}
+
+    if "given_name" in changes or "family_name" in changes:
+        name = dict(next(iter(old.get("names", [])), {}))
+        name.pop("unstructuredName", None)
+        for key, field in (("given_name", "givenName"), ("family_name", "familyName")):
+            if key in changes:
+                name.pop(field, None)
+                if changes[key]:
+                    name[field] = changes[key]
+        body["names"] = [name] if name else []
+    if "company" in changes or "job_title" in changes:
+        first, *more = old.get("organizations") or [{}]
+        first = dict(first)
+        for key, field in (("company", "name"), ("job_title", "title")):
+            if key in changes:
+                first.pop(field, None)
+                if changes[key]:
+                    first[field] = changes[key]
+        keep = any(k != "type" for k in first)
+        body["organizations"] = [*([first] if keep else []), *more]
+    if "nickname" in changes:
+        more = old.get("nicknames", [])[1:]
+        body["nicknames"] = [
+            *([{"value": changes["nickname"]}] if changes["nickname"] else []),
+            *more,
+        ]
+    if "note" in changes:
+        body["biographies"] = (
+            [{"value": changes["note"], "contentType": "TEXT_PLAIN"}]
+            if changes["note"]
+            else []
+        )
+    if "birthday" in changes:
+        body["birthdays"] = _birthday(changes["birthday"])
+
+    def shown(value: dict[str, Any]) -> str:
+        text = value.get("formattedValue") or value.get("value") or ""
+        return ", ".join(p.strip() for p in text.splitlines() if p.strip())
+
+    for key, field in (
+        ("emails", "emailAddresses"),
+        ("phones", "phoneNumbers"),
+        ("addresses", "addresses"),
+    ):
+        if key not in changes:
+            continue
+        rest = list(old.get(field, []))
+        body[field] = []
+        for item in changes[key]:
+            if not (text := item["value"].strip()):
+                continue
+            match = next((v for v in rest if shown(v) == text), None)
+            if match:
+                rest.remove(match)
+                value = dict(match)
+            else:
+                value = {"formattedValue" if field == "addresses" else "value": text}
+            value.pop("type", None)
+            if item.get("type"):
+                value["type"] = item["type"]
+            body[field].append(value)
+    return body
+
+
+def _same(field: str) -> Callable[[dict[str, Any], dict[str, Any]], bool]:
+    def key(value: dict[str, Any]) -> str:
+        if field in ("emailAddresses", "nicknames", "urls"):
+            return value.get("value", "").strip().rstrip("/").casefold()
+        if field == "addresses":
+            text = value.get("formattedValue", "")
+            return "".join(sorted(c for c in text.casefold() if c.isalnum()))
+        if field == "organizations":
+            return json.dumps(
+                [value.get(k, "").casefold() for k in ("name", "title", "department")]
+            )
+        return json.dumps(
+            {k: v for k, v in value.items() if k != "type"}, sort_keys=True
+        )
+
+    if field == "phoneNumbers":
+        return lambda a, b: (
+            a.get("value") == b.get("value")
+            or same_phone(a.get("value", ""), b.get("value", ""))
+        )
+    return lambda a, b: key(a) == key(b)
+
+
+def _fuller_phone(one: dict[str, Any], two: dict[str, Any]) -> dict[str, Any]:
+    """Of two spellings of a number, prefer the one with the country code."""
+    if len(phone_digits(two["value"])) > len(phone_digits(one["value"])):
+        return one | {"value": two["value"]}
+    return one
+
+
+def merged(people: list[dict[str, Any]], name_from: str | None) -> dict[str, Any]:
+    """Return everything that people hold together. The first one is the one to keep."""
+    parts = {p["resourceName"]: contents(p) for p in people}
+    order = list(parts.values())
+    body: dict[str, Any] = {}
+    for field in WRITABLE_FIELDS:
+        if field in SINGLE_FIELDS:
+            continue
+        same = _same(field)
+        values: list[dict[str, Any]] = []
+        for value in (v for part in order for v in part.get(field, [])):
+            at = next((i for i, v in enumerate(values) if same(v, value)), None)
+            if at is None:
+                values.append(value)
+            elif field == "phoneNumbers":
+                values[at] = _fuller_phone(values[at], value)
+            elif value.get("type") and not values[at].get("type"):
+                values[at] = values[at] | {"type": value["type"]}
+        if values:
+            body[field] = values
+
+    names = [p["names"] for p in order if p.get("names")]
+    if name_from in parts and parts[name_from].get("names"):
+        body["names"] = parts[name_from]["names"][:1]
+    elif names:
+        body["names"] = names[0][:1]
+    if genders := next((p["genders"] for p in order if p.get("genders")), None):
+        body["genders"] = genders[:1]
+    birthdays = [p["birthdays"][0] for p in order if p.get("birthdays")]
+    if birthdays:
+        body["birthdays"] = [
+            next((b for b in birthdays if b.get("date", {}).get("year")), birthdays[0])
+        ]
+    notes = list(
+        dict.fromkeys(
+            n["value"].strip()
+            for p in order
+            for n in p.get("biographies", [])
+            if n.get("value", "").strip()
+        )
+    )
+    if notes:
+        body["biographies"] = [
+            {"value": "\n\n".join(notes), "contentType": "TEXT_PLAIN"}
+        ]
+    return body
+
+
+def difference(person: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+    """Return only the fields of body that differ from what person holds."""
+    old = contents(person)
+    return {f: v for f, v in body.items() if v != old.get(f, [])}
+
+
+def restored(person: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
+    """Return what to write so that person holds again what it held before."""
+    old = contents(before)
+    body = difference(person, {f: old.get(f, []) for f in WRITABLE_FIELDS})
+    if "memberships" in body and not body["memberships"]:
+        body["memberships"] = [
+            {"contactGroupMembership": {"contactGroupResourceName": _ANY_GROUP}}
+        ]
+    return body
+
+
+def preview(person: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+    """Return how the contact will look."""
+    names = [
+        n
+        | {
+            "displayName": n.get("unstructuredName")
+            or " ".join(
+                n[k]
+                for k in (
+                    "honorificPrefix",
+                    "givenName",
+                    "middleName",
+                    "familyName",
+                    "honorificSuffix",
+                )
+                if n.get(k)
+            )
+        }
+        for n in body.get("names", [])
+    ]
+    return parse(
+        {k: v for k, v in person.items() if k not in WRITABLE_FIELDS}
+        | body
+        | {"names": names}
+    )

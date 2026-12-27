@@ -1,0 +1,102 @@
+"""Test finding duplicates."""
+
+import pytest
+
+from custom_components.google_contacts_sync.contact import parse
+from custom_components.google_contacts_sync.matching import (
+    LIKELY,
+    SURE,
+    duplicates,
+    pair_key,
+    photo_suggestions,
+    same_phone,
+)
+
+from .conftest import person
+
+
+def contact(number, name, phones=(), emails=(), birthday=None, **extra):
+    date = {}
+    if birthday:
+        date = {
+            "birthdays": [
+                {"date": dict(zip(("year", "month", "day"), birthday, strict=True))}
+            ]
+        }
+    return (
+        parse(
+            person(
+                number,
+                name,
+                phoneNumbers=[{"value": p} for p in phones],
+                emailAddresses=[{"value": e} for e in emails],
+                **date,
+            )
+        )
+        | extra
+    )
+
+
+@pytest.mark.parametrize(
+    ("one", "two", "same"),
+    [
+        ("0171 1234567", "+49 171 1234567", True),
+        ("0049 (0)171/1234567", "+491711234567", True),
+        ("08331 9412", "+49 8331 9412", True),
+        ("0171 1234567", "0172 1234567", False),
+        ("110", "110", False),
+    ],
+)
+def test_phones(one, two, same):
+    assert same_phone(one, two) is same
+
+
+@pytest.mark.parametrize(
+    ("one", "two", "score"),
+    [
+        (
+            ("Jörg Müller", ["0171 1234567"]),
+            ("Joerg Mueller", ["+49171 1234567"]),
+            SURE,
+        ),
+        (("Dr. Erika Muster",), ("Muster Erika",), LIKELY),
+        (("Erika", ["0171 1234567"]), ("Erika Muster", ["0171 1234567"]), LIKELY),
+        (
+            ("Erika Muster", ["0171 1234567"]),
+            ("Erika Mustre", ["0171 1234567"]),
+            LIKELY,
+        ),
+        # A family's shared number
+        (("Erika Muster", ["0171 1234567"]), ("Max Muster", ["0171 1234567"]), 0),
+        (("Erika",), ("Erika",), 0),
+        # Father and son
+        (("Max Muster", [], [], (1950, 1, 2)), ("Max Muster", [], [], (1980, 1, 2)), 0),
+        (("Max Muster", [], [], (1950, 1, 2)), ("Max Muster", [], [], (0, 1, 2)), SURE),
+    ],
+)
+def test_pairs(one, two, score):
+    found = duplicates([contact(1, *one), contact(2, *two)], set())
+    assert [g["score"] for g in found] == ([score] if score else [])
+
+
+def test_groups_and_dismissed():
+    people = [contact(i, "Erika Muster", ["0171 1234567"]) for i in (1, 2, 3)]
+    assert duplicates(people, set())[0]["ids"] == [
+        "people/c1",
+        "people/c2",
+        "people/c3",
+    ]
+    left = duplicates(people, {pair_key("people/c1", "people/c2")})
+    assert all(not {"people/c1", "people/c2"} <= set(g["ids"]) for g in left)
+    switchboard = [contact(i, f"Erika{i} Muster", ["0171 1234567"]) for i in range(9)]
+    assert duplicates(switchboard, set()) == []
+
+
+def test_photos():
+    a = contact(1, "Erika Muster", source={"entry_id": "a"})
+    b = contact(
+        2, "Erika Muster", source={"entry_id": "b"}, photo="https://x/p", own_photo=True
+    )
+    [found] = photo_suggestions([a, b])
+    assert (found["contact_id"], found["from_contact_id"]) == ("people/c1", "people/c2")
+    assert photo_suggestions([a | {"own_photo": True}, b]) == []

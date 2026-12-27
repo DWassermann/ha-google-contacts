@@ -2,18 +2,19 @@
 
 # Google Contacts Sync for Home Assistant
 
-Your Google contacts in Home Assistant, from one or more Google accounts. Every contact keeps its source, so you always know whose address book it is in, and accounts are never merged.
-
-**This version only reads.** Writing changes back to Google is planned. The sign-in already asks for permission to edit contacts so that you won't have to sign in again, but there is no code that writes yet.
+Your Google contacts in Home Assistant, from one or more Google accounts, in sync both ways. Every contact keeps its source, so you always know whose address book it is in, and accounts are never merged.
 
 ## What you get
 
-- Names, companies, emails, phone numbers, postal addresses, birthdays, labels and photos
-- Updates every 5 minutes that fetch only what changed
-- A sensor per account with the number of contacts
-- The action `google_contacts_sync.search`, which returns matching contacts
-- A WebSocket command, `google_contacts_sync/subscribe`, for dashboard cards
-- Optional map positions for postal addresses
+- A **Contacts** page in the sidebar: search, call, text, email, open the address in Google Maps, add, edit and delete
+- **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
+- **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one
+- **Undo** for merged and deleted contacts, from a backup that is made before anything is written
+- Updates from Google every 5 minutes that fetch only what changed. Changes you make go to Google right away
+- A sensor per account with the number of contacts, and the action `google_contacts_sync.search`
+- A WebSocket command, `google_contacts_sync/subscribe`, for dashboard cards, with optional map positions for addresses
+
+Suggesting photos from Google Photos isn't possible: since March 2025, Google no longer lets apps search a photo library. On Android, the picture chooser offers Google Photos as a source.
 
 ## Setup
 
@@ -26,6 +27,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts. Every 
 ## Privacy
 
 - Contacts are stored in Home Assistant's `.storage` folder and are deleted from it when you remove the account.
-- Every signed-in Home Assistant user can read the contacts of all accounts through the WebSocket command and the action.
+- Every signed-in Home Assistant user can read the contacts of all accounts. Administrators can change all of them, everyone else only those of the account that their person is set for.
+- The last 30 merged and deleted contacts are kept in `.storage` for undoing.
 - Contacts are never written to state attributes, so they don't end up in the history.
 - **Look up addresses for maps** is off by default. When it is on, each postal address is sent once to OpenStreetMap's [Nominatim](https://nominatim.openstreetmap.org/), without the name.

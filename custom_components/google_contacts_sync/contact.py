@@ -30,11 +30,26 @@ def _birthday(person: dict[str, Any]) -> str | None:
     return None
 
 
-def _photo(person: dict[str, Any]) -> str | None:
-    for value in _own(person, "photos"):
-        if value.get("url") and not value.get("default"):
-            return value["url"]
-    return None
+def _photo(person: dict[str, Any]) -> tuple[str | None, bool]:
+    """Return the photo, and whether it is saved on the contact itself."""
+    photos = [
+        (v["url"], v.get("metadata", {}).get("source", {}).get("type") == "CONTACT")
+        for v in _own(person, "photos")
+        if v.get("url") and not v.get("default")
+    ]
+    return next((p for p in photos if p[1]), photos[0] if photos else (None, False))
+
+
+def updated(person: dict[str, Any]) -> str:
+    """Return when the contact was last changed at Google."""
+    return next(
+        (
+            s.get("updateTime", "")
+            for s in person.get("metadata", {}).get("sources", [])
+            if s.get("type") == "CONTACT"
+        ),
+        "",
+    )
 
 
 def is_deleted(person: dict[str, Any]) -> bool:
@@ -61,8 +76,10 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
         for v in _own(person, "phoneNumbers")
         if v.get("value")
     ]
+    photo, own_photo = _photo(person)
     return {
         "id": person["resourceName"],
+        "updated": updated(person),
         "name": name.get("displayName")
         or organization.get("name")
         or (emails[0]["value"] if emails else "")
@@ -87,7 +104,9 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
             if v.get("formattedValue")
         ],
         "birthday": _birthday(person),
-        "photo": _photo(person),
+        "note": next((v.get("value", "") for v in _own(person, "biographies")), ""),
+        "photo": photo,
+        "own_photo": own_photo,
         "labels": [
             m["contactGroupMembership"]["contactGroupResourceName"]
             for m in person.get("memberships", [])

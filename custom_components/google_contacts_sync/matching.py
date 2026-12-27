@@ -1,0 +1,172 @@
+"""Find contacts that are probably the same person."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections import defaultdict
+from collections.abc import Iterable
+from difflib import SequenceMatcher
+from itertools import combinations
+from typing import Any
+
+_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+_TITLES = {"dr", "prof", "dipl", "ing", "med", "mr", "mrs", "ms", "herr", "frau"}
+# A number or address shared by more contacts than this is a switchboard, not a person.
+MAX_SHARED = 6
+MAX_GROUP = 5
+SURE, LIKELY = 2, 1
+
+
+def name_words(name: str) -> frozenset[str]:
+    """Return a name's words so that spelling variants compare equal."""
+    text = unicodedata.normalize("NFC", name).casefold().translate(_UMLAUTS)
+    text = "".join(
+        c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)
+    )
+    return frozenset(w for w in re.findall(r"[^\W_]+", text) if w not in _TITLES)
+
+
+def phone_digits(phone: str) -> str:
+    """Return the digits without trunk zeros."""
+    return re.sub(r"\D", "", phone.replace("(0)", "")).lstrip("0")
+
+
+def same_phone(one: str, two: str) -> bool:
+    """Compare numbers with and without a country code."""
+    short, long = sorted((phone_digits(one), phone_digits(two)), key=len)
+    return len(short) >= 7 and long.endswith(short) and len(long) - len(short) <= 3
+
+
+def _person_words(contact: dict[str, Any]) -> frozenset[str]:
+    """Return the name's words, or nothing if the contact has no real name."""
+    return name_words(f"{contact['given_name']} {contact['family_name']}")
+
+
+def _different_birthdays(one: dict[str, Any], two: dict[str, Any]) -> bool:
+    if not one["birthday"] or not two["birthday"]:
+        return False
+    years = {b[:4] for b in (one["birthday"], two["birthday"]) if b[0] != "-"}
+    return one["birthday"][-5:] != two["birthday"][-5:] or len(years) > 1
+
+
+def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
+    """Return how sure it is that both are the same person, and why."""
+    if _different_birthdays(one, two):
+        return 0, []
+    reasons = []
+    if any(
+        same_phone(a["value"], b["value"]) for a in one["phones"] for b in two["phones"]
+    ):
+        reasons.append("phone")
+    if {e["value"].casefold() for e in one["emails"]} & {
+        e["value"].casefold() for e in two["emails"]
+    }:
+        reasons.append("email")
+    if one["birthday"] and two["birthday"]:
+        reasons.append("birthday")
+
+    first, second = _person_words(one), _person_words(two)
+    shared = "phone" in reasons or "email" in reasons
+    if first and first == second:
+        reasons.insert(0, "name")
+        if shared or (len(first) > 1 and "birthday" in reasons):
+            return SURE, reasons
+        # The same full name alone is a good hint, the same first name alone is none.
+        return (LIKELY, reasons) if len(first) > 1 else (0, [])
+    if not shared:
+        return 0, []
+    if not first or not second:
+        return LIKELY, reasons
+    if first < second or second < first:
+        return LIKELY, ["similar_name", *reasons]
+    # Families share numbers, so different names need to be the same but for a typo.
+    if (
+        SequenceMatcher(None, " ".join(sorted(first)), " ".join(sorted(second))).ratio()
+        >= 0.88
+    ):
+        return LIKELY, ["similar_name", *reasons]
+    return 0, []
+
+
+def _candidates(contacts: list[dict[str, Any]]) -> set[tuple[int, int]]:
+    buckets: dict[tuple[str, Any], set[int]] = defaultdict(set)
+    for i, contact in enumerate(contacts):
+        for phone in contact["phones"]:
+            if len(digits := phone_digits(phone["value"])) >= 7:
+                buckets["phone", digits[-7:]].add(i)
+        for email in contact["emails"]:
+            buckets["email", email["value"].casefold()].add(i)
+        if len(words := _person_words(contact)) > 1:
+            buckets["name", words].add(i)
+    return {
+        pair
+        for members in buckets.values()
+        if len(members) <= MAX_SHARED
+        for pair in combinations(sorted(members), 2)
+    }
+
+
+def pair_key(one: str, two: str) -> str:
+    """Return a key for two ids in any order."""
+    return "|".join(sorted((one, two)))
+
+
+def duplicates(
+    contacts: Iterable[dict[str, Any]], dismissed: set[str]
+) -> list[dict[str, Any]]:
+    """Return groups of contacts from one account that are probably the same person."""
+    contacts = list(contacts)
+    by_id = {c["id"]: c for c in contacts}
+    groups: list[dict[str, Any]] = []
+    matches = []
+    for a, b in _candidates(contacts):
+        one, two = contacts[a], contacts[b]
+        if pair_key(one["id"], two["id"]) in dismissed:
+            continue
+        score, reasons = compare(one, two)
+        if score:
+            matches.append((score, one["id"], two["id"], reasons))
+    # Surest first, so that a weak link never joins what a strong one keeps apart.
+    for score, one, two, reasons in sorted(matches, key=lambda m: (-m[0], m[1], m[2])):
+        found = [g for g in groups if one in g["ids"] or two in g["ids"]]
+        merged = {
+            "ids": sorted({one, two, *(i for g in found for i in g["ids"])}),
+            "score": min([score, *(g["score"] for g in found)]),
+            "reasons": list(
+                dict.fromkeys([*(r for g in found for r in g["reasons"]), *reasons])
+            ),
+        }
+        if len(merged["ids"]) > MAX_GROUP or (found and score < SURE):
+            continue
+        if any(
+            pair_key(a, b) in dismissed or _different_birthdays(by_id[a], by_id[b])
+            for a, b in combinations(merged["ids"], 2)
+        ):
+            continue
+        groups = [g for g in groups if g not in found] + [merged]
+    return sorted(groups, key=lambda g: (-g["score"], g["ids"]))
+
+
+def photo_suggestions(contacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return contacts without their own photo whom another account has a photo of."""
+    result = []
+    for a, b in _candidates(contacts):
+        for one, two in ((contacts[a], contacts[b]), (contacts[b], contacts[a])):
+            if (
+                not one["own_photo"]
+                and two["photo"]
+                and one["photo"] != two["photo"]
+                and one["source"]["entry_id"] != two["source"]["entry_id"]
+                and compare(one, two)[0]
+            ):
+                result.append(
+                    {
+                        "entry_id": one["source"]["entry_id"],
+                        "contact_id": one["id"],
+                        "from_entry_id": two["source"]["entry_id"],
+                        "from_contact_id": two["id"],
+                        "photo": two["photo"],
+                    }
+                )
+    return result

@@ -1,8 +1,10 @@
-"""Minimal async client for the Google People API. This version only reads."""
+"""Minimal async client for the Google People API."""
 
 from __future__ import annotations
 
 import asyncio
+import base64
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -14,6 +16,7 @@ from .const import PEOPLE_API
 PERSON_FIELDS = ",".join(
     (
         "addresses",
+        "biographies",
         "birthdays",
         "emailAddresses",
         "memberships",
@@ -24,6 +27,35 @@ PERSON_FIELDS = ",".join(
         "phoneNumbers",
         "photos",
     )
+)
+
+
+# Everything that can be written. Merging must not lose any of it.
+WRITABLE_FIELDS = (
+    "addresses",
+    "biographies",
+    "birthdays",
+    "calendarUrls",
+    "clientData",
+    "emailAddresses",
+    "events",
+    "externalIds",
+    "genders",
+    "imClients",
+    "interests",
+    "locales",
+    "locations",
+    "memberships",
+    "miscKeywords",
+    "names",
+    "nicknames",
+    "occupations",
+    "organizations",
+    "phoneNumbers",
+    "relations",
+    "sipAddresses",
+    "urls",
+    "userDefined",
 )
 
 
@@ -49,7 +81,7 @@ class Changes:
 
 
 class PeopleApi:
-    """Read one account's contacts."""
+    """Read and write one account's contacts."""
 
     def __init__(
         self, session: ClientSession, get_token: Callable[[], Awaitable[str]]
@@ -58,12 +90,27 @@ class PeopleApi:
         self._session = session
         self._get_token = get_token
 
-    async def _get(self, path: str, params: dict[str, str]) -> dict[str, Any]:
+    async def _get(
+        self, path: str, params: dict[str, str] | list[tuple[str, str]]
+    ) -> dict[str, Any]:
+        return await self._request("GET", path, params)
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        params: dict[str, str] | list[tuple[str, str]] | None = None,
+        body: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {await self._get_token()}"}
         try:
             async with asyncio.timeout(60):
-                async with self._session.get(
-                    f"{PEOPLE_API}/{path}", params=params, headers=headers
+                async with self._session.request(
+                    method,
+                    f"{PEOPLE_API}/{path}",
+                    params=params,
+                    json=body,
+                    headers=headers,
                 ) as resp:
                     body = await resp.json(content_type=None)
                     status = resp.status
@@ -76,7 +123,11 @@ class PeopleApi:
         if status == 401:
             raise AuthError(message)
         reasons = {d.get("reason") for d in error.get("details", [])}
-        if "syncToken" in params and (status == 410 or "EXPIRED_SYNC_TOKEN" in reasons):
+        if (
+            isinstance(params, dict)
+            and "syncToken" in params
+            and (status == 410 or "EXPIRED_SYNC_TOKEN" in reasons)
+        ):
             raise SyncTokenExpired(message)
         raise ApiError(message)
 
@@ -109,3 +160,86 @@ class PeopleApi:
             if not (token := page.get("nextPageToken")):
                 return labels
             params["pageToken"] = token
+
+    async def async_find_people(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        """Return the contacts that still exist, with everything that is saved on them."""
+        found: dict[str, dict[str, Any]] = {}
+        result = await self._get(
+            "people:batchGet",
+            [
+                ("personFields", ",".join((*WRITABLE_FIELDS, "metadata", "photos"))),
+                ("sources", "READ_SOURCE_TYPE_CONTACT"),
+                *(("resourceNames", i) for i in ids),
+            ],
+        )
+        for response in result.get("responses", []):
+            if person := response.get("person"):
+                found[response.get("requestedResourceName", person["resourceName"])] = (
+                    person
+                )
+        return found
+
+    async def async_get_people(self, ids: list[str]) -> list[dict[str, Any]]:
+        """Return contacts in the order of ids."""
+        found = await self.async_find_people(ids)
+        if missing := [i for i in ids if i not in found]:
+            raise ApiError(f"{len(missing)} of the contacts no longer exist")
+        return [found[i] for i in ids]
+
+    async def async_create(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Create a contact and return it."""
+        return await self._request(
+            "POST", "people:createContact", {"personFields": PERSON_FIELDS}, body
+        )
+
+    async def async_update(
+        self, person: dict[str, Any], body: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Replace the fields in body. Google refuses if the contact changed since person was read."""
+        return await self._request(
+            "PATCH",
+            f"{person['resourceName']}:updateContact",
+            {"updatePersonFields": ",".join(body), "personFields": PERSON_FIELDS},
+            body
+            | {
+                "resourceName": person["resourceName"],
+                "etag": person["etag"],
+                "metadata": {"sources": person["metadata"]["sources"]},
+            },
+        )
+
+    async def async_delete(self, contact_id: str) -> None:
+        """Delete a contact."""
+        await self._request("DELETE", f"{contact_id}:deleteContact")
+
+    async def async_set_photo(self, contact_id: str, photo: bytes) -> dict[str, Any]:
+        """Set a contact's photo and return the contact."""
+        result = await self._request(
+            "PATCH",
+            f"{contact_id}:updateContactPhoto",
+            body={
+                "photoBytes": base64.b64encode(photo).decode(),
+                "personFields": PERSON_FIELDS,
+            },
+        )
+        return result["person"]
+
+    async def async_delete_photo(self, contact_id: str) -> dict[str, Any]:
+        """Remove a contact's photo and return the contact."""
+        result = await self._request(
+            "DELETE",
+            f"{contact_id}:deleteContactPhoto",
+            {"personFields": PERSON_FIELDS},
+        )
+        return result["person"]
+
+    async def async_download_photo(self, url: str) -> bytes:
+        """Download a contact photo, large enough to be used again."""
+        url = re.sub(r"=[^=/]*$", "", url) + "=s720"
+        try:
+            async with asyncio.timeout(60):
+                async with self._session.get(url) as resp:
+                    resp.raise_for_status()
+                    return await resp.read()
+        except (ClientError, TimeoutError) as err:
+            raise ApiError("The photo could not be downloaded") from err
