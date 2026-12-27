@@ -10,3 +10,11 @@ updates:
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
     groups: { tests: { patterns: ["*"] } }
+    # These belong to one version of Home Assistant and are raised together by hand.
+    ignore:
+      - dependency-name: gcal-sync
+      - dependency-name: habluetooth
+      - dependency-name: home-assistant-frontend
+      - dependency-name: ical
+      - dependency-name: oauth2client
+      - dependency-name: pytest-homeassistant-custom-component
