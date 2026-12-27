@@ -1,6 +1,7 @@
 {
   "domain": "google_contacts_sync",
   "name": "Google Contacts Sync",
+  "categories": ["productivity_information"],
   "codeowners": ["@DWassermann"],
   "config_flow": true,
   "dependencies": ["application_credentials", "http", "panel_custom", "websocket_api"],
