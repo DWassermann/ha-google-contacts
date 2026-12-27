@@ -81,6 +81,7 @@ def test_address_parts():
     )
     assert address("Beispielweg, 19, Ort, DE") == ("Beispielweg 19", "", "Ort", "DE")
     assert address("10 Main Road, Town") == ("10 Main Road", "", "Town", "")
+    assert address("x", streetAddress="Weg\n19", city="Ort")[0] == "Weg 19"
     assert address("x", streetAddress="9 Am Bach", city="Ort", countryCode="DE") == (
         "Am Bach 9",
         "",

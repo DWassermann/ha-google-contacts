@@ -63,7 +63,7 @@ def _address(value: dict[str, Any]) -> dict[str, Any]:
     """Return an address as one line and in parts, which are worked out if Google has none."""
     lines = [p.strip() for p in value["formattedValue"].splitlines() if p.strip()]
     country = value.get("country") or value.get("countryCode") or ""
-    street = value.get("streetAddress", "")
+    street = " ".join(value.get("streetAddress", "").split())
     postal_code, city = value.get("postalCode", ""), value.get("city", "")
     if not (street or postal_code or city):
         rest = []
