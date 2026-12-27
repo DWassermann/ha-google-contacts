@@ -2,11 +2,9 @@
 
 from datetime import timedelta
 
-import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
-
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 from custom_components.google_contacts_sync.const import DOMAIN
 
@@ -103,7 +101,6 @@ async def test_pages_and_expired_token(hass, aioclient_mock, make_entry):
     await setup(hass, make_entry())
     aioclient_mock.clear_requests()
 
-    full = {"personFields": None}
     from custom_components.google_contacts_sync.api import PERSON_FIELDS
 
     base = {

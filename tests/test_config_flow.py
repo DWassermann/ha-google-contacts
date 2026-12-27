@@ -1,8 +1,13 @@
 """Test the sign-in."""
 
 import pytest
-
+from homeassistant.components.application_credentials import (
+    ClientCredential,
+    async_import_client_credential,
+)
 from homeassistant.helpers import config_entry_oauth2_flow
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.google_contacts_sync.const import (
     DOMAIN,
@@ -67,3 +72,27 @@ async def test_options(hass, aioclient_mock, make_entry):
         result["flow_id"], {"person": "person.jane", "geocode": True}
     )
     assert entry.options == {"person": "person.jane", "geocode": True}
+
+
+@pytest.mark.usefixtures("current_request_with_host")
+async def test_reuses_calendar_client(hass):
+    assert await async_setup_component(hass, "application_credentials", {})
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["reason"] == "missing_credentials"
+    for client, auth_domain in (
+        ("unused", "google_old"),
+        ("calendar-client", "google_new"),
+    ):
+        await async_import_client_credential(
+            hass, "google", ClientCredential(client, "secret"), auth_domain
+        )
+    MockConfigEntry(
+        domain="google", data={"auth_implementation": "google_new"}
+    ).add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["type"] == "external"
+    assert "client_id=calendar-client" in result["url"]

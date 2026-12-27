@@ -16,7 +16,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts. Every 
 ## Setup
 
 1. In your [Google Cloud](https://console.cloud.google.com/) project, enable the **People API**.
-2. Create an **OAuth client ID** of the type **Web application** with the redirect URI `https://my.home-assistant.io/redirect/oauth`. The one you made for Google Calendar works too.
+2. Create an **OAuth client ID** of the type **Web application** with the redirect URI `https://my.home-assistant.io/redirect/oauth`. If the Google Calendar integration is already signed in, skip this step: its client is used automatically. Enable the People API in that client's project.
 3. Under **Audience**, publish the app. While it is in *Testing*, Google signs you out after 7 days.
 4. In Home Assistant, add **Google Contacts Sync** under **Settings > Devices & services** and sign in. Repeat this for each account.
 5. Optionally, open the options of an account to choose the person it belongs to and to look up addresses.

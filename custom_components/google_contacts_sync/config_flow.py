@@ -24,6 +24,7 @@ from homeassistant.helpers.selector import (
     EntitySelectorConfig,
 )
 
+from .application_credentials import async_reuse_calendar_credentials
 from .const import (
     CONF_GEOCODE,
     CONF_PERSON,
@@ -62,6 +63,13 @@ class ConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
             "access_type": "offline",
             "prompt": "consent select_account",
         }
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Start the sign-in, with Google Calendar's OAuth client if there is one."""
+        await async_reuse_calendar_credentials(self.hass)
+        return await super().async_step_user(user_input)
 
     async def async_oauth_create_entry(self, data: dict[str, Any]) -> ConfigFlowResult:
         """Check the access and create the entry."""
