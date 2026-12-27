@@ -1,3 +1,5 @@
+<img src="custom_components/google_contacts_sync/brand/icon.png" alt="" width="96">
+
 # Google Contacts Sync for Home Assistant
 
 Your Google contacts in Home Assistant, from one or more Google accounts. Every contact keeps its source, so you always know whose address book it is in, and accounts are never merged.
