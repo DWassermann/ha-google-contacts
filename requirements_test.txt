@@ -1,8 +1,8 @@
 # The oldest supported Home Assistant (2026.10), with what it installs for the tested parts
-gcal-sync==9.2.0
-home-assistant-frontend==20260930.5
-habluetooth==7.1.2
-ical==14.3.0
+gcal-sync==9.2.2
+home-assistant-frontend==20261125.7
+habluetooth==9.0.0
+ical==14.4.0
 oauth2client==4.1.3
 pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.8
