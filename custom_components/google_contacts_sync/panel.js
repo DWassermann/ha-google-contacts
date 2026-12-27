@@ -16,7 +16,7 @@ const TEXT = {
     different: "Different people", check: "Compare", whichName: "Which name?", whichPhoto: "Which photo?", result: "Result", mergeNow: "Merge {n} contacts", mergeHint: "Nothing gets lost: all numbers, addresses and notes move to one contact. You can undo this later.",
     undoTitle: "Undo", undo: "Undo", undoMerge: "Merged", undoDelete: "Deleted", nothing: "Nothing to tidy up. No duplicates found.",
     askDelete: "Delete {who} from Google Contacts?", askDeleteHint: "The contact disappears from all devices of this account. You can undo it under “Tidy up”.", years: "turns {n}", age: "{n} years old",
-    saved: "Saved", merged: "Merged", deleted: "Deleted", undone: "Undone", readOnly: "Only {who} or an administrator can change this contact.",
+    sync: "Sync now", synced: "Up to date", syncFail: "Google could not be reached for {who}. The next try is in 5 minutes.", saved: "Saved", merged: "Merged", deleted: "Deleted", undone: "Undone", readOnly: "Only {who} or an administrator can change this contact.",
     changed_meanwhile: "The contact was changed somewhere else in the meantime. Please check it again.", google_error: "Google did not accept the change: {m}", failed: "That didn't work: {m}", badPhoto: "This picture could not be read.", badDate: "Please check the birthday.", empty: "Please enter a name, a phone number or an email address.", discard: "Discard your changes?", yes: "Discard",
   },
   de: {
@@ -34,7 +34,7 @@ const TEXT = {
     different: "Verschiedene Personen", check: "Vergleichen", whichName: "Welcher Name?", whichPhoto: "Welches Foto?", result: "Ergebnis", mergeNow: "{n} Kontakte zusammenführen", mergeHint: "Es geht nichts verloren: Alle Nummern, Adressen und Notizen wandern in einen Kontakt. Du kannst es später rückgängig machen.",
     undoTitle: "Rückgängig machen", undo: "Rückgängig", undoMerge: "Zusammengeführt", undoDelete: "Gelöscht", nothing: "Nichts aufzuräumen. Keine Dubletten gefunden.",
     askDelete: "{who} aus Google Kontakte löschen?", askDeleteHint: "Der Kontakt verschwindet von allen Geräten dieses Kontos. Unter „Aufräumen“ kannst du das rückgängig machen.", years: "wird {n}", age: "{n} Jahre alt",
-    saved: "Gespeichert", merged: "Zusammengeführt", deleted: "Gelöscht", undone: "Rückgängig gemacht", readOnly: "Diesen Kontakt können nur {who} oder ein Administrator ändern.",
+    sync: "Jetzt synchronisieren", synced: "Alles auf dem neuesten Stand", syncFail: "Google war für {who} nicht erreichbar. Der nächste Versuch läuft in 5 Minuten.", saved: "Gespeichert", merged: "Zusammengeführt", deleted: "Gelöscht", undone: "Rückgängig gemacht", readOnly: "Diesen Kontakt können nur {who} oder ein Administrator ändern.",
     changed_meanwhile: "Der Kontakt wurde inzwischen woanders geändert. Bitte prüfe ihn noch einmal.", google_error: "Google hat die Änderung nicht angenommen: {m}", failed: "Das hat nicht geklappt: {m}", badPhoto: "Dieses Bild konnte nicht gelesen werden.", badDate: "Bitte prüfe den Geburtstag.", empty: "Bitte gib einen Namen, eine Telefonnummer oder eine E-Mail-Adresse ein.", discard: "Änderungen verwerfen?", yes: "Verwerfen",
   },
 };
@@ -82,7 +82,8 @@ const CSS = `
 .crop{position:relative;width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#000;touch-action:none;cursor:grab}.crop canvas{width:100%;height:100%;display:block}.crop::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px #0009;pointer-events:none}.dlg input[type=range]{width:100%;margin:16px 0 4px;accent-color:var(--acc)}
 .toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;max-width:calc(100% - 32px);padding:11px 18px;border-radius:14px;background:var(--primary-text-color);color:var(--primary-background-color);font-weight:500;width:max-content}
 .busy{cursor:progress}.busy .btn,.busy .act{pointer-events:none}
-@media (prefers-reduced-motion:no-preference){.pane>.in{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+.turn{opacity:.6}
+@media (prefers-reduced-motion:no-preference){.turn ha-icon{animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(-360deg)}}.pane>.in{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 `;
 
 class ContactsPanel extends HTMLElement {
@@ -109,7 +110,7 @@ class ContactsPanel extends HTMLElement {
   _start() {
     const r = this.shadowRoot;
     if (!this.$app) {
-      r.innerHTML = `<style>${CSS}</style><div class="root" style="height:100%"><div class="app"><div class="list"><div class="top"><div class="bar"><button class="ib" data-a="menu" aria-label="${this.tx("menu")}">${icon("menu")}</button><input class="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${this.tx("search")}" aria-label="${this.tx("search")}"><button class="ib" data-a="add" aria-label="${this.tx("add")}">${icon("account-plus-outline")}</button></div><div class="chips"></div></div><div class="rows"></div></div><div class="pane" hidden></div><div class="over" hidden></div><div class="toast" role="status" hidden></div></div></div>`;
+      r.innerHTML = `<style>${CSS}</style><div class="root" style="height:100%"><div class="app"><div class="list"><div class="top"><div class="bar"><button class="ib" data-a="menu" aria-label="${this.tx("menu")}">${icon("menu")}</button><input class="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${this.tx("search")}" aria-label="${this.tx("search")}"><button class="ib" data-a="refresh" aria-label="${this.tx("sync")}">${icon("sync")}</button><button class="ib" data-a="add" aria-label="${this.tx("add")}">${icon("account-plus-outline")}</button></div><div class="chips"></div></div><div class="rows"></div></div><div class="pane" hidden></div><div class="over" hidden></div><div class="toast" role="status" hidden></div></div></div>`;
       const q = (s) => r.querySelector(s);
       this.$root = q(".root"); this.$app = q(".app"); this.$rows = q(".rows"); this.$chips = q(".chips"); this.$pane = q(".pane"); this.$over = q(".over"); this.$toast = q(".toast");
       q(".find").oninput = (e) => { this.q = e.target.value; this._list(); };
@@ -435,6 +436,18 @@ class ContactsPanel extends HTMLElement {
   _ask(title, text, yes, run) {
     this._run = run; this._dialog(`<h2>${esc(title)}</h2>${text ? `<p class="note">${esc(text)}</p>` : ""}<div class="btns e"><button class="btn" data-a="noDialog">${this.tx("cancel")}</button><button class="btn d" data-a="yesDialog">${esc(yes)}</button></div>`);
   }
+  // Ask Google for changes now. Home Assistant's own action does this through the sensor that each account has.
+  async _sync(b) {
+    if (this._syncing) return; this._syncing = true; b.classList.add("turn"); b.setAttribute("aria-busy", "true");
+    const ids = Object.values(this._h.entities || {}).filter((e) => e.platform === D).map((e) => e.entity_id);
+    try {
+      if (ids.length) await this._h.callService("homeassistant", "update_entity", { entity_id: ids });
+      await new Promise((ok) => setTimeout(ok, 700));
+      const off = ids.filter((i) => this._h.states[i]?.state === "unavailable").map((i) => this._h.states[i].attributes.friendly_name || i);
+      this._say(off.length || !ids.length ? this.tx("syncFail", { who: off.join(", ") || "Google" }) : this.tx("synced"), off.length ? 6000 : 2600);
+      this._suggest();
+    } catch (e) { this._say(this.tx("failed", { m: e.message || e.code }), 6000); } finally { this._syncing = false; b.classList.remove("turn"); b.removeAttribute("aria-busy"); }
+  }
   async _takePhoto(s) {
     if (await this._ws("photo", { entry_id: s.entry_id, contact_id: s.contact_id, from: { entry_id: s.from_entry_id, contact_id: s.from_contact_id } })) { this._say(this.tx("saved")); this._suggest(); }
   }
@@ -443,6 +456,7 @@ class ContactsPanel extends HTMLElement {
     switch (a) {
       case "menu": return this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
       case "retry": this._subscribe(); return this._list();
+      case "refresh": return this._sync(el);
       case "filter": this.filter = this.filter === d.f ? "" : d.f; return this._list();
       case "open":
         if (this._dirty) return this._ask(this.tx("discard"), "", this.tx("yes"), () => { this._dirty = false; this._act("open", d); });
