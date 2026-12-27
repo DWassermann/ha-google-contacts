@@ -14,6 +14,9 @@ OAUTH2_SCOPES = [CONTACTS_SCOPE, "openid", "email"]
 
 CONF_PERSON = "person"
 CONF_GEOCODE = "geocode"
+CONF_SYNC_PHOTOS = "sync_photos"
+
+SIGNAL_CHANGED = f"{DOMAIN}_changed"
 
 UPDATE_INTERVAL = timedelta(minutes=5)
 STORAGE_VERSION = 1

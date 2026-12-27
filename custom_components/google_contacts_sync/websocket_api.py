@@ -21,13 +21,12 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from .api import ApiError
-from .const import CONF_GEOCODE, CONF_PERSON, DOMAIN
+from .const import CONF_GEOCODE, CONF_PERSON, DOMAIN, SIGNAL_CHANGED
 from .coordinator import ContactsConfigEntry
 from .geocode import DATA_GEOCODER, SIGNAL_GEOCODED
 from .matching import account_differences, duplicates, photo_suggestions, same_people
 from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
-SIGNAL_CHANGED = f"{DOMAIN}_changed"
 MAX_PHOTO = 3_000_000
 
 _TEXT = vol.All(str, vol.Length(max=2000))

@@ -9,7 +9,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - A **Contacts** page in the sidebar: search, call, text, open a WhatsApp chat, email, open the address in Google Maps, add, edit and delete
 - **Relationships** such as spouse, child or father, saved in Google. The other side, and brothers and sisters, are worked out from them. When you add a relative whose address differs, you can use one address for both
 - **Social profiles and links**
-- **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
+- **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person. Accounts that allow it can also fill in missing photos from each other automatically
 - **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one
 - **Comparing accounts**: when two accounts have the same person, see what each one lacks and copy the details you choose. Contacts are never copied as a whole, and notes and labels stay private
 - **One row per person**: someone who is in several accounts is listed once, and you can switch between the contacts
@@ -26,7 +26,7 @@ Suggesting photos from Google Photos isn't possible: since March 2025, Google no
 2. Create an **OAuth client ID** of the type **Web application** with the redirect URI `https://my.home-assistant.io/redirect/oauth`. If the Google Calendar integration is already signed in, skip this step: its client is used automatically. Enable the People API in that client's project.
 3. Under **Audience**, publish the app. While it is in *Testing*, Google signs you out after 7 days.
 4. In Home Assistant, add **Google Contacts Sync** under **Settings > Devices & services** and sign in. Repeat this for each account.
-5. Optionally, open the options of an account to choose the person it belongs to and to look up addresses.
+5. Optionally, open the options of an account to choose the person it belongs to, to look up addresses and to sync photos.
 
 ## Privacy
 
@@ -34,4 +34,5 @@ Suggesting photos from Google Photos isn't possible: since March 2025, Google no
 - Every signed-in Home Assistant user can read the contacts of all accounts. Administrators can change all of them, everyone else only those of the account that their person is set for.
 - The last 30 merged and deleted contacts are kept in `.storage` for undoing.
 - Contacts are never written to state attributes, so they don't end up in the history.
+- **Sync photos with other accounts** is off by default and only works between accounts that both have it on. A missing photo is copied, and a copy is replaced when its counterpart is. Two different photos both stay, and removing a photo removes it in that account only.
 - **Look up addresses for maps** is off by default. When it is on, each postal address is sent once to OpenStreetMap's [Nominatim](https://nominatim.openstreetmap.org/), without the name.

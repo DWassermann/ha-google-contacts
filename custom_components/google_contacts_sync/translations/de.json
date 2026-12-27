@@ -44,11 +44,13 @@
         "title": "Optionen",
         "data": {
           "person": "Person",
-          "geocode": "Adressen für Karten nachschlagen"
+          "geocode": "Adressen für Karten nachschlagen",
+          "sync_photos": "Fotos mit anderen Konten abgleichen"
         },
         "data_description": {
           "person": "Wem diese Kontakte gehören.",
-          "geocode": "Schickt jede Postadresse dieses Kontos einmal an OpenStreetMap (Nominatim), um die Position zu erhalten. Namen werden nicht gesendet."
+          "geocode": "Schickt jede Postadresse dieses Kontos einmal an OpenStreetMap (Nominatim), um die Position zu erhalten. Namen werden nicht gesendet.",
+          "sync_photos": "Steht jemand in mehreren Konten, wird ein fehlendes Foto aus dem anderen Konto übernommen. Wird ein übernommenes Foto später auf einer Seite ersetzt, ändert es sich auch auf der anderen. Gilt zwischen allen Konten, die das eingeschaltet haben. Zwei verschiedene Fotos bleiben beide erhalten."
         }
       }
     }
