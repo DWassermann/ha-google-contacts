@@ -25,6 +25,7 @@ from .const import CONF_GEOCODE, CONF_PERSON, DOMAIN, SIGNAL_CHANGED
 from .coordinator import ContactsConfigEntry
 from .geocode import DATA_GEOCODER, SIGNAL_GEOCODED
 from .matching import account_differences, duplicates, photo_suggestions, same_people
+from .photos import DATA_PHOTOS
 from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
 MAX_PHOTO = 3_000_000
@@ -150,6 +151,7 @@ def ws_subscribe(
     def send() -> None:
         nonlocal last
         event = {
+            "photos": hass.data[DATA_PHOTOS].revision,
             "contacts": async_all_contacts(hass),
             "accounts": [
                 {
@@ -295,11 +297,8 @@ async def ws_photo(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> 
         if not photo.startswith((b"\xff\xd8\xff", b"\x89PNG")):
             raise HomeAssistantError("Only JPEG and PNG photos work")
     elif source := msg.get("from"):
-        for entry in _entries(hass):
-            if entry.entry_id == source["entry_id"]:
-                photo = await Writer(hass, entry).async_photo_of(source["contact_id"])
-        if photo is None:
-            raise HomeAssistantError("Unknown account")
+        await hass.data[DATA_PHOTOS].async_copy(source, writer.entry, msg["contact_id"])
+        return
     elif not msg.get("remove"):
         raise HomeAssistantError("No photo given")
     await writer.async_set_photo(msg["contact_id"], photo)
@@ -317,7 +316,8 @@ async def ws_suggestions(
     journal = hass.data[DATA_JOURNAL]
     own = {e.entry_id for e in entries}
     lists = {e.entry_id: e.runtime_data.async_contacts() for e in entries}
-    everything = async_all_contacts(hass)
+    photos = hass.data[DATA_PHOTOS]
+    everything = [c | {"photo_time": photos.time(c)} for c in async_all_contacts(hass)]
     dismissed = set(journal.dismissed)
 
     def find() -> dict[str, Any]:

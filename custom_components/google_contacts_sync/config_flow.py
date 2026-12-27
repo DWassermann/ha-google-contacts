@@ -28,7 +28,6 @@ from .application_credentials import async_reuse_calendar_credentials
 from .const import (
     CONF_GEOCODE,
     CONF_PERSON,
-    CONF_SYNC_PHOTOS,
     CONTACTS_SCOPE,
     DOMAIN,
     OAUTH2_SCOPES,
@@ -42,7 +41,6 @@ OPTIONS_SCHEMA = vol.Schema(
             EntitySelectorConfig(domain="person")
         ),
         vol.Required(CONF_GEOCODE, default=False): BooleanSelector(),
-        vol.Required(CONF_SYNC_PHOTOS, default=False): BooleanSelector(),
     }
 )
 
@@ -127,7 +125,7 @@ class ConfigFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
 
 
 class OptionsFlow(OptionsFlowWithReload):
-    """Whose contacts these are, and what is done with them."""
+    """Whose contacts these are, and whether to look up addresses."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None

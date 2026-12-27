@@ -69,14 +69,9 @@ async def test_options(hass, aioclient_mock, make_entry):
     entry = make_entry()
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"person": "person.jane", "geocode": True, "sync_photos": True},
+        result["flow_id"], {"person": "person.jane", "geocode": True}
     )
-    assert entry.options == {
-        "person": "person.jane",
-        "geocode": True,
-        "sync_photos": True,
-    }
+    assert entry.options == {"person": "person.jane", "geocode": True}
 
 
 @pytest.mark.usefixtures("current_request_with_host")

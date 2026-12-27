@@ -87,7 +87,7 @@ class Writer:
     def __init__(self, hass: HomeAssistant, entry: ContactsConfigEntry) -> None:
         """Remember the account."""
         self._hass = hass
-        self._entry = entry
+        self._entry = self.entry = entry
         self._coordinator: ContactsCoordinator = entry.runtime_data
         self._api = self._coordinator.api
         self._journal = hass.data[DATA_JOURNAL]

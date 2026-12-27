@@ -2,7 +2,7 @@
 const D = "google_contacts_sync";
 const TEXT = {
   en: {
-    search: "Search contacts", all: "All", noPhoto: "No photo", acTitle: "Compare accounts", acHint: "These people are in both accounts, but one of them knows more. You choose what to copy. Notes and labels stay private.", acCheck: "Complete", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Copy {n} details", copy1: "Copy 1 detail", photoShort: "Photo", none: "No contacts found", loading: "Loading contacts …",
+    search: "Search contacts", all: "All", noPhoto: "No photo", acTitle: "Compare accounts", acHint: "These people are in both accounts, but one of them knows more. You choose what to copy. Notes and labels stay private.", acCheck: "Complete", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Copy {n} details", copy1: "Copy 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …",
     noAccount: "No Google account is connected yet. Add one under Settings > Devices & services.",
     lost: "The contacts could not be loaded.", retry: "Try again",
     call: "Call", message: "Message", email: "Email", route: "Map", edit: "Edit", remove: "Delete", back: "Back", menu: "Menu", add: "New contact",
@@ -20,7 +20,7 @@ const TEXT = {
     changed_meanwhile: "The contact was changed somewhere else in the meantime. Please check it again.", google_error: "Google did not accept the change: {m}", failed: "That didn't work: {m}", badPhoto: "This picture could not be read.", badDate: "Please check the birthday.", empty: "Please enter a name, a phone number or an email address.", discard: "Discard your changes?", yes: "Discard",
   },
   de: {
-    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber eins davon weiß mehr. Du wählst aus, was übernommen wird. Notizen und Labels bleiben privat.", acCheck: "Ergänzen", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben übernehmen", copy1: "1 Angabe übernehmen", photoShort: "Foto", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …",
+    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber eins davon weiß mehr. Du wählst aus, was übernommen wird. Notizen und Labels bleiben privat.", acCheck: "Ergänzen", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben übernehmen", copy1: "1 Angabe übernehmen", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …",
     noAccount: "Es ist noch kein Google-Konto verbunden. Füge eins unter Einstellungen > Geräte & Dienste hinzu.",
     lost: "Die Kontakte konnten nicht geladen werden.", retry: "Erneut versuchen",
     call: "Anrufen", message: "Nachricht", email: "E-Mail", route: "Karte", edit: "Bearbeiten", remove: "Löschen", back: "Zurück", menu: "Menü", add: "Neuer Kontakt",
@@ -92,7 +92,12 @@ const CSS = `
 .toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;max-width:calc(100% - 32px);padding:11px 18px;border-radius:14px;background:var(--primary-text-color);color:var(--primary-background-color);font-weight:500;width:max-content}
 .busy{cursor:progress}.busy .btn,.busy .act{pointer-events:none}
 .turn{opacity:.6}
-@media (prefers-reduced-motion:no-preference){.turn ha-icon{animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(-360deg)}}.pane>.in{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+.prog{position:absolute;top:0;left:0;right:0;height:3px;z-index:13;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s;background:color-mix(in srgb,var(--acc) 25%,transparent)}.wait .prog{opacity:1;transition-delay:.15s}.prog::after{content:"";position:absolute;inset:0;background:var(--acc);transform:translateX(-30%)}
+.spin{display:inline-block;flex:none;width:18px;height:18px;border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 30%,transparent);border-top-color:currentColor;box-sizing:border-box}
+.load{display:flex;align-items:center;justify-content:center;gap:12px}
+[aria-busy=true]:is(.btn,.chip,.act,.hint,.opt button,.cam){position:relative}[aria-busy=true]:is(.btn,.chip,.act,.cam)>*{visibility:hidden}[aria-busy=true]:is(.btn,.chip,.act,.cam){-webkit-text-fill-color:transparent}[aria-busy=true]:is(.btn,.chip,.act,.cam)::after{content:"";position:absolute;left:calc(50% - 10px);top:calc(50% - 10px);width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 30%,transparent);border-top-color:currentColor}
+.sk{pointer-events:none}.sk i{display:block;border-radius:7px;background:var(--soft)}.sk .av{background:var(--soft)}.sk b i{height:14px;width:var(--w,50%);margin-bottom:8px}.sk small i{height:11px;width:32%}
+@media (prefers-reduced-motion:no-preference){.wait .prog::after{animation:prog 1.1s ease-in-out infinite}@keyframes prog{from{transform:translateX(-100%)}to{transform:translateX(100%)}}.spin,[aria-busy=true]:is(.btn,.chip,.act,.cam)::after{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.sk{animation:sk 1.2s ease-in-out infinite alternate}@keyframes sk{to{opacity:.45}}.turn ha-icon{animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(-360deg)}}.pane>.in{animation:in .16s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
 `;
 
 class ContactsPanel extends HTMLElement {
@@ -120,7 +125,7 @@ class ContactsPanel extends HTMLElement {
     this._colors();
     const r = this.shadowRoot;
     if (!this.$app) {
-      r.innerHTML = `<style>${CSS}</style><div class="root" style="height:100%"><div class="app"><div class="list"><div class="top"><div class="bar"><button class="ib" data-a="menu" aria-label="${this.tx("menu")}">${icon("menu")}</button><input class="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${this.tx("search")}" aria-label="${this.tx("search")}"><button class="ib" data-a="refresh" aria-label="${this.tx("sync")}">${icon("sync")}</button><button class="ib" data-a="add" aria-label="${this.tx("add")}">${icon("account-plus-outline")}</button></div><div class="chips"></div></div><div class="rows"></div></div><div class="pane" hidden></div><div class="over" hidden></div><div class="toast" role="status" hidden></div></div></div>`;
+      r.innerHTML = `<style>${CSS}</style><div class="root" style="height:100%"><div class="app"><div class="list"><div class="top"><div class="bar"><button class="ib" data-a="menu" aria-label="${this.tx("menu")}">${icon("menu")}</button><input class="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${this.tx("search")}" aria-label="${this.tx("search")}"><button class="ib" data-a="refresh" aria-label="${this.tx("sync")}">${icon("sync")}</button><button class="ib" data-a="add" aria-label="${this.tx("add")}">${icon("account-plus-outline")}</button></div><div class="chips"></div></div><div class="rows"></div></div><div class="pane" hidden></div><div class="over" hidden></div><div class="prog" role="progressbar"></div><div class="toast" role="status" hidden></div></div></div>`;
       const q = (s) => r.querySelector(s);
       this.$root = q(".root"); this.$app = q(".app"); this.$rows = q(".rows"); this.$chips = q(".chips"); this.$pane = q(".pane"); this.$over = q(".over"); this.$toast = q(".toast");
       q(".find").oninput = (e) => { this.q = e.target.value; this._list(); };
@@ -155,8 +160,13 @@ class ContactsPanel extends HTMLElement {
     }, { type: D + "/subscribe" });
     this._unsub.catch(() => { this.state = "lost"; this._unsub = null; this._list(); });
   }
+  // Show that something is going on for as long as it takes: a line at the top, and a circle on the button that started it.
+  async _load(work, button) {
+    this._loads = (this._loads || 0) + 1; this.$root.classList.add("wait"); button?.setAttribute("aria-busy", "true");
+    try { return await work; } finally { if (!--this._loads) this.$root.classList.remove("wait"); button?.removeAttribute("aria-busy"); }
+  }
   async _suggest() {
-    try { this.sug = await this._h.callWS({ type: D + "/suggestions" }); } catch (e) { return; }
+    try { this.sug = await this._load(this._h.callWS({ type: D + "/suggestions" })); this._sugOk = true; } catch (e) { return; }
     const before = JSON.stringify([...this.twins]); this.twins = new Map();
     for (const pair of this.sug.same || []) { const k = pair.map((x) => x.entry_id + "/" + x.contact_id); k.forEach((x) => this.twins.set(x, [...new Set([...(this.twins.get(x) || []), ...k.filter((y) => y !== x)])])); }
     if (JSON.stringify([...this.twins]) !== before) this._list(); else this._chips(); if (this.view.n === "tidy" || this.view.n === "contact") this._show();
@@ -242,7 +252,10 @@ class ContactsPanel extends HTMLElement {
   _list() {
     if (!this.$rows) return; this._chips();
     const mid = (s, more = "") => { this.$rows.innerHTML = `<div class="mid">${s}${more}</div>`; };
-    if (this.state === "loading") return mid(this.tx("loading"));
+    if (this.state === "loading") {
+      this.$rows.innerHTML = `<div class="mid load" role="status" style="padding:22px 24px 14px"><span class="spin"></span>${this.tx("loading")}</div>` + [54, 38, 62, 45, 58, 35, 50, 42].map((w) => `<div class="row sk" aria-hidden="true"><span class="av"></span><span class="t"><b><i style="--w:${w}%"></i></b><small><i></i></small></span></div>`).join("");
+      return;
+    }
     if (this.state === "lost") return mid(this.tx("lost"), `<div class="btns" style="justify-content:center"><button class="btn" data-a="retry">${this.tx("retry")}</button></div>`);
     if (!this.accounts.length) return mid(this.tx("noAccount"));
     let hits = this._hits();
@@ -412,15 +425,15 @@ class ContactsPanel extends HTMLElement {
   }
   _openSoon(k, n = 0) {
     if (this.get(k)) return this._go({ n: "contact", k });
-    if (n < 20) setTimeout(() => this._openSoon(k, n + 1), 100); else this._close();
+    if (n < 20) this._load(new Promise((ok) => setTimeout(ok, 100))).then(() => this._openSoon(k, n + 1)); else this._close();
   }
   _tidyView() {
     const s = this.sug, R = { email: "rEmail", birthday: "rBirthday" };
-    this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("tidy")}</h2>` + (s.duplicates.length || s.accounts.length ? "" : `<p class="note">${this.tx("nothing")}</p>`)
+    this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("tidy")}</h2>` + (s.duplicates.length || s.accounts.length ? "" : this._sugOk ? `<p class="note">${this.tx("nothing")}</p>` : `<p class="note load" role="status"><span class="spin"></span>${this.tx("compares")}</p>`)
       + (s.duplicates.length ? `<h2>${this.tx(s.duplicates.length > 1 ? "dups" : "dup1", { n: s.duplicates.length })}</h2>` : "") + s.duplicates.map((g, i) => { const l = g.ids.map((x) => this.get(g.entry_id + "/" + x)).filter(Boolean); return l.length < 2 ? "" : `<div class="card"><div class="why"><span>${this.tx(g.score > 1 ? "sure" : "likely")}</span>${g.reasons.map((r) => `<span>${this.tx(R[r] || r)}</span>`).join("")}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="compare" data-i="${i}">${this.tx("check")}</button><button class="btn" data-a="dismiss" data-i="${i}">${this.tx("different")}</button></div></div>`; }).join("")
       + (s.accounts.length ? `<h2>${this.tx("acTitle")}</h2><p class="note">${this.tx("acHint")}</p>` + s.accounts.map((g, i) => {
         const l = g.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id)).filter(Boolean); if (l.length < 2) return "";
-        const lacks = g.sides.filter((x) => Object.keys(x.missing).length).map((x) => `<span>${esc(this.tx("lacks", { who: this.who(x.entry_id) }))}: ${esc(Object.keys(x.missing).map((k) => this.tx(k === "photo" ? "photoShort" : k)).join(", "))}</span>`).join("");
+        const lacks = g.sides.map((x) => { const k = Object.keys(x.missing).filter((f) => f !== "photo" || !x.newer_photo), who = this.who(x.entry_id); return (k.length ? `<span>${esc(this.tx("lacks", { who }))}: ${esc(k.map((f) => this.tx(f === "photo" ? "photoShort" : f)).join(", "))}</span>` : "") + (x.newer_photo ? `<span>${esc(this.tx("newPhoto", { who }))}</span>` : ""); }).join("");
         return `<div class="card"><div class="why"><span>${this.tx(g.score > 1 ? "sure" : "likely")}</span>${lacks}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="sync" data-i="${i}">${this.tx("acCheck")}</button><button class="btn" data-a="keep" data-i="${i}">${this.tx("keep")}</button><button class="btn" data-a="notSame" data-i="${i}">${this.tx("different")}</button></div></div>`;
       }).join("") : "")
       + (s.undo.length ? `<h2>${this.tx("undoTitle")}</h2><div class="box">${s.undo.map((u) => `<div class="li"><span class="t">${esc([...new Set(u.names)].join(", "))}<small>${this.tx(u.action === "merge" ? "undoMerge" : "undoDelete")} · ${esc(new Date(u.time).toLocaleString(this._h.language, { dateStyle: "medium", timeStyle: "short" }))}</small></span><button class="btn" data-a="undo" data-u="${esc(u.id)}" data-e="${esc(u.entry_id)}">${this.tx("undo")}</button></div>`).join("")}</div>` : "") + "</div>";
@@ -432,9 +445,10 @@ class ContactsPanel extends HTMLElement {
     const I = { phones: "phone-outline", emails: "email-outline", addresses: "map-marker-outline", birthday: "cake-variant-outline", company: "domain", links: "link-variant", nickname: "account-outline" }, l = v.s.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id));
     if (l.some((c) => !c)) return this._close();
     v.seen = l.map((c) => c.updated);
-    const line = (d, i, n) => `<label class="li"><input type="checkbox" checked data-s="${i}" data-n="${n}">${d.k === "photo" ? this.avatar({ name: l[i].name, photo: d.v }, 52) : icon(I[d.k])}<span class="t">${esc(d.k === "photo" ? this.tx("photoShort") : d.k === "birthday" ? this.date(d.v) : d.v.value ?? d.v)}${d.v.type ? `<small>${esc(this.type(d.v.type))}</small>` : ""}</span></label>`;
+    const newer = (d, i) => d.k === "photo" && v.s.sides[i].newer_photo;
+    const line = (d, i, n) => `<label class="li"><input type="checkbox" checked data-s="${i}" data-n="${n}">${newer(d, i) ? this.avatar(l[i], 52) + icon("arrow-right") : ""}${d.k === "photo" ? this.avatar({ name: l[i].name, photo: d.v }, 52) : icon(I[d.k])}<span class="t">${esc(newer(d, i) ? this.tx("newPhotoOf", { who: this.who(v.s.sides[1 - i].entry_id) }) : d.k === "photo" ? this.tx("photoShort") : d.k === "birthday" ? this.date(d.v) : d.v.value ?? d.v)}${newer(d, i) ? `<small>${this.tx("replaces")}</small>` : ""}${d.v.type ? `<small>${esc(this.type(d.v.type))}</small>` : ""}</span></label>`;
     this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("acTitle")}</h2>${l.map((c) => this.row(c, "").replace(/ data-a=""/, " tabindex=-1")).join("")}`
-      + v.s.sides.map((x, i) => { const m = this._lack(x.missing); return m.length ? `<h2>${esc(this.tx("lacks", { who: this.who(x.entry_id) }))}</h2><div class="box">${m.map((d, n) => line(d, i, n)).join("")}</div>` : ""; }).join("")
+      + v.s.sides.map((x, i) => { const m = this._lack(x.missing); return m.length ? `<h2>${esc(this.tx(x.newer_photo ? "outdated" : "lacks", { who: this.who(x.entry_id) }))}</h2><div class="box">${m.map((d, n) => line(d, i, n)).join("")}</div>` : ""; }).join("")
       + `<div class="btns"><button class="btn p" data-a="copy"></button><button class="btn" data-a="close">${this.tx("cancel")}</button></div></div>`;
     const b = this.$pane.querySelector("[data-a=copy]"), num = () => { const n = this.$pane.querySelectorAll("input:checked").length; b.textContent = this.tx(n === 1 ? "copy1" : "copyN", { n }); b.disabled = !n; };
     this.$pane.querySelector(".in").onchange = num; num();
@@ -476,7 +490,7 @@ class ContactsPanel extends HTMLElement {
   async _ws(cmd, data) {
     if (this._busy) return null;
     this._busy = true; this.$root.classList.add("busy");
-    try { return (await this._h.callWS({ type: `${D}/${cmd}`, ...data })) ?? {}; } catch (e) {
+    try { return (await this._load(this._h.callWS({ type: `${D}/${cmd}`, ...data }), this._from)) ?? {}; } catch (e) {
       this._say(this.tx(["changed_meanwhile", "google_error"].includes(e.code) ? e.code : "failed", { m: e.message || e.code }), 6000); return null;
     } finally { this._busy = false; this.$root.classList.remove("busy"); }
   }
@@ -493,8 +507,7 @@ class ContactsPanel extends HTMLElement {
     if (this._syncing) return; this._syncing = true; b.classList.add("turn"); b.setAttribute("aria-busy", "true");
     const ids = Object.values(this._h.entities || {}).filter((e) => e.platform === D).map((e) => e.entity_id);
     try {
-      if (ids.length) await this._h.callService("homeassistant", "update_entity", { entity_id: ids });
-      await new Promise((ok) => setTimeout(ok, 700));
+      if (ids.length) await this._load(this._h.callService("homeassistant", "update_entity", { entity_id: ids }).then(() => new Promise((ok) => setTimeout(ok, 700))));
       const off = ids.filter((i) => this._h.states[i]?.state === "unavailable").map((i) => this._h.states[i].attributes.friendly_name || i);
       this._say(off.length || !ids.length ? this.tx("syncFail", { who: off.join(", ") || "Google" }) : this.tx("synced"), off.length ? 6000 : 2600);
       this._suggest();
@@ -505,6 +518,7 @@ class ContactsPanel extends HTMLElement {
   }
   async _act(a, d, el) {
     const v = this.view, c = v.k && this.get(v.k), g = this.sug.duplicates[d.i];
+    if (el && !this._busy) this._from = el;
     switch (a) {
       case "menu": return this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
       case "retry": this._subscribe(); return this._list();
@@ -558,7 +572,7 @@ class ContactsPanel extends HTMLElement {
     this._dialog(`<h2>${this.tx("photo")}</h2><p class="note">${this.tx("pickHint")}</p><input type="file" accept="image/*" hidden><button class="btn p w" data-a="pickFile">${icon("image-search-outline")}${this.tx("pick")}</button>${same ? `<button class="btn w" data-a="takePhoto">${this.tx("from", { who: esc(this.who(same.from_entry_id)) })}</button>` : ""}${c.own_photo ? `<button class="btn d w" data-a="removePhoto">${this.tx("removePhoto")}</button>` : ""}<button class="btn w" data-a="noDialog">${this.tx("cancel")}</button>`);
     this.$over.querySelector("input").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      let img; try { img = await createImageBitmap(f, { imageOrientation: "from-image" }); } catch (x) { return this._say(this.tx("badPhoto")); }
+      let img; try { img = await this._load(createImageBitmap(f, { imageOrientation: "from-image" }), this.$over.querySelector("[data-a=pickFile]")); } catch (x) { return this._say(this.tx("badPhoto")); }
       this._cropDialog(img);
     };
   }

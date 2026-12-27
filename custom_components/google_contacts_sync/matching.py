@@ -231,11 +231,19 @@ def missing_from(contact: dict[str, Any], other: dict[str, Any]) -> dict[str, An
             result[field] = other[field]
     if (
         other["photo"]
-        and not contact["own_photo"]
         and other["photo"] != contact["photo"]
+        and (not contact["own_photo"] or _newer_photo(contact, other))
     ):
         result["photo"] = other["photo"]
     return result
+
+
+def _newer_photo(contact: dict[str, Any], other: dict[str, Any]) -> bool:
+    """Return whether both have a photo and other's was set later."""
+    if not contact["own_photo"] or not other["own_photo"]:
+        return False
+    one, two = contact.get("photo_time"), other.get("photo_time")
+    return one is not None and two is not None and two > one
 
 
 def account_differences(
@@ -261,6 +269,9 @@ def account_differences(
                 "missing": missing_from(one, two)
                 if one["source"]["entry_id"] in editable
                 else {},
+                # The photo replaces an older one.
+                "newer_photo": one["source"]["entry_id"] in editable
+                and _newer_photo(one, two),
             }
             for one, two in (pair, pair[::-1])
         ]
@@ -268,7 +279,12 @@ def account_differences(
             continue
         # Leaving things as they are holds until something else is missing. Photo addresses
         # change by themselves, so only whether there is one counts.
-        lacks = [s["missing"] | {"photo": "photo" in s["missing"]} for s in sides]
+        lacks = [
+            s["missing"]
+            | {"photo": "photo" in s["missing"]}
+            | ({"photo_time": two["photo_time"]} if s["newer_photo"] else {})
+            for s, two in zip(sides, pair[::-1], strict=True)
+        ]
         digest = hashlib.sha256(json.dumps(lacks, sort_keys=True).encode()).hexdigest()
         ignore = f"keep:{key}:{digest[:16]}"
         if ignore not in dismissed:
@@ -276,6 +292,17 @@ def account_differences(
                 {"score": score, "reasons": reasons, "sides": sides, "ignore": ignore}
             )
     return sorted(result, key=lambda r: (-r["score"], r["ignore"]))
+
+
+def in_several_accounts(contacts: list[dict[str, Any]]) -> set[str]:
+    """Return the ids of contacts that another account probably has as well."""
+    return {
+        c["id"]
+        for a, b in _candidates(contacts)
+        for c in (contacts[a], contacts[b])
+        if contacts[a]["source"]["entry_id"] != contacts[b]["source"]["entry_id"]
+        and compare(contacts[a], contacts[b])[0]
+    }
 
 
 def same_people(

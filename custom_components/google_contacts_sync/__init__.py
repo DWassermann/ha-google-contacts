@@ -22,7 +22,7 @@ from .api import PeopleApi
 from .const import DOMAIN
 from .coordinator import ContactsConfigEntry, ContactsCoordinator, async_remove_store
 from .geocode import DATA_GEOCODER, Geocoder
-from .photos import DATA_PHOTOS, PhotoSync
+from .photos import DATA_PHOTOS, PhotoLog
 from .writer import DATA_JOURNAL, Journal
 
 PLATFORMS = [Platform.SENSOR]
@@ -37,7 +37,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register(hass)
     journal = hass.data[DATA_JOURNAL] = Journal(hass)
     await journal.async_load()
-    photos = hass.data[DATA_PHOTOS] = PhotoSync(hass)
+    photos = hass.data[DATA_PHOTOS] = PhotoLog(hass)
     await photos.async_load()
     await _async_register_panel(hass)
     return True

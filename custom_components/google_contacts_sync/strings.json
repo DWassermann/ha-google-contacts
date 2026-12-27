@@ -44,13 +44,11 @@
         "title": "Options",
         "data": {
           "person": "Person",
-          "geocode": "Look up addresses for maps",
-          "sync_photos": "Sync photos with other accounts"
+          "geocode": "Look up addresses for maps"
         },
         "data_description": {
           "person": "Whose contacts these are.",
-          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent.",
-          "sync_photos": "When someone is in several accounts, a photo that is missing in one is copied from the other, and a copied photo is replaced when its counterpart is. Works between the accounts that have this turned on. Two different photos both stay."
+          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent."
         }
       }
     }
