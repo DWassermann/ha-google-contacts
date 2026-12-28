@@ -403,3 +403,21 @@ def test_reloads_after_an_update(page):
     page.evaluate("() => push()")
     page.wait_for_timeout(300)
     assert page.evaluate("window.version") == "2"
+
+
+def test_nothing_is_shortened_by_accident(page):
+    show = """(can) => {
+      const P = document.querySelector("google-contacts-sync-panel"), side = (n, e) => ({ entry_id: e, contact_id: "people/c" + n, missing: {}, newer_photo: false });
+      window.contacts = [contact(1, "a", "Aida", "Muster"), contact(2, "b", "Aida", "")];
+      window.accounts[1].can_edit = can;
+      push();
+      P._go({ n: "sync", back: { n: "tidy" }, s: { differs: { name: ["Aida Muster", "Aida"] }, sides: [side(1, "a"), side(2, "b")] } });
+    }"""
+    page.evaluate(show, False)
+    # Only the short name could be copied, so nothing is chosen, and the page says why.
+    expect(page.locator("input[value=both]")).to_be_checked()
+    expect(page.locator("[data-a=copy]")).to_be_disabled()
+    expect(page.locator(".pane")).to_contain_text("You may not change joe")
+    page.evaluate(show, True)
+    expect(page.locator("input[type=radio]:checked")).to_have_value("0")
+    expect(page.locator(".pane")).not_to_contain_text("You may not change")

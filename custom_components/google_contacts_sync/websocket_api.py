@@ -25,6 +25,7 @@ from .addresses import DATA_SEARCH, proposals
 from .api import ApiError
 from .const import (
     CONF_ADDRESS_SEARCH,
+    CONF_EDITORS,
     CONF_GEOCODE,
     CONF_PERSON,
     DOMAIN,
@@ -109,11 +110,15 @@ def _can_edit(
     connection: websocket_api.ActiveConnection,
     entry: ContactsConfigEntry,
 ) -> bool:
-    """Administrators may change every account, everyone else only their own."""
+    """Administrators may change every account, everyone else theirs and shared ones."""
     if connection.user.is_admin:
         return True
-    person = hass.states.get(entry.options.get(CONF_PERSON) or "")
-    return bool(person and person.attributes.get("user_id") == connection.user.id)
+    allowed = [entry.options.get(CONF_PERSON), *entry.options.get(CONF_EDITORS, [])]
+    return any(
+        person.attributes.get("user_id") == connection.user.id
+        for entity_id in allowed
+        if entity_id and (person := hass.states.get(entity_id))
+    )
 
 
 @callback

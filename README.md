@@ -49,7 +49,7 @@ New versions show up as updates there. Each one is released only after all tests
 ## Privacy
 
 - Contacts are stored in Home Assistant's `.storage` folder and are deleted from it when you remove the account.
-- Every signed-in Home Assistant user can read the contacts of all accounts. Administrators can change all of them, everyone else only those of the account that their person is set for. IBANs are the exception: only those who can change an account get to see them.
+- Every signed-in Home Assistant user can read the contacts of all accounts. Administrators can change all of them, everyone else only those of the account that their person is set for, or that was shared with them in its options. IBANs are the exception: only those who can change an account get to see them.
 - The last 30 merged and deleted contacts are kept in `.storage` for undoing.
 - Google doesn't say when a photo was set. For people in several accounts, Home Assistant therefore notes when it first saw each photo. Which of two photos is newer is only known for changes made after that.
 - Contacts are never written to state attributes, so they don't end up in the history.

@@ -13,6 +13,7 @@ CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts"
 OAUTH2_SCOPES = [CONTACTS_SCOPE, "openid", "email"]
 
 CONF_PERSON = "person"
+CONF_EDITORS = "editors"
 CONF_GEOCODE = "geocode"
 CONF_ADDRESS_SEARCH = "address_search"
 

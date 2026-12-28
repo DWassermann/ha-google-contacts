@@ -42,12 +42,14 @@
         "data": {
           "person": "Person",
           "geocode": "Adressen für Karten nachschlagen",
-          "address_search": "Adressen beim Tippen online suchen"
+          "address_search": "Adressen beim Tippen online suchen",
+          "editors": "Wer diese Kontakte noch ändern darf"
         },
         "data_description": {
           "person": "Wem diese Kontakte gehören.",
           "geocode": "Schickt jede Postadresse dieses Kontos einmal an OpenStreetMap (Nominatim), um die Position zu erhalten. Namen werden nicht gesendet.",
-          "address_search": "Sendet, was du in ein Adressfeld tippst, an Photon von komoot, zusammen mit der ungefähren Lage deines Zuhauses (etwa 10 km). Dasselbe gilt für Adressen ohne Postleitzahl oder Ort, wenn du sie ergänzen lässt. Namen werden nicht gesendet."
+          "address_search": "Sendet, was du in ein Adressfeld tippst, an Photon von komoot, zusammen mit der ungefähren Lage deines Zuhauses (etwa 10 km). Dasselbe gilt für Adressen ohne Postleitzahl oder Ort, wenn du sie ergänzen lässt. Namen werden nicht gesendet.",
+          "editors": "Diese Personen können die Kontakte dieses Kontos auch ohne Administratorrechte ändern, zusammenführen und löschen und sehen die IBANs. Frag vorher die Person, der das Konto gehört."
         }
       }
     }
@@ -59,12 +61,14 @@
         "data": {
           "person": "Person",
           "geocode": "Adressen für Karten nachschlagen",
-          "address_search": "Adressen beim Tippen online suchen"
+          "address_search": "Adressen beim Tippen online suchen",
+          "editors": "Wer diese Kontakte noch ändern darf"
         },
         "data_description": {
           "person": "Wem diese Kontakte gehören.",
           "geocode": "Schickt jede Postadresse dieses Kontos einmal an OpenStreetMap (Nominatim), um die Position zu erhalten. Namen werden nicht gesendet.",
-          "address_search": "Sendet, was du in ein Adressfeld tippst, an Photon von komoot, zusammen mit der ungefähren Lage deines Zuhauses (etwa 10 km). Dasselbe gilt für Adressen ohne Postleitzahl oder Ort, wenn du sie ergänzen lässt. Namen werden nicht gesendet."
+          "address_search": "Sendet, was du in ein Adressfeld tippst, an Photon von komoot, zusammen mit der ungefähren Lage deines Zuhauses (etwa 10 km). Dasselbe gilt für Adressen ohne Postleitzahl oder Ort, wenn du sie ergänzen lässt. Namen werden nicht gesendet.",
+          "editors": "Diese Personen können die Kontakte dieses Kontos auch ohne Administratorrechte ändern, zusammenführen und löschen und sehen die IBANs. Frag vorher die Person, der das Konto gehört."
         }
       }
     }
