@@ -268,6 +268,8 @@ def _writes(
     {
         vol.Required("type"): f"{DOMAIN}/save",
         vol.Optional("contact_id"): str,
+        # Overwrites something, so keep what was there for undoing it.
+        vol.Optional("backup"): bool,
         vol.Optional("seen"): str,
         vol.Required("changes"): CHANGES,
     }
@@ -276,7 +278,10 @@ async def ws_save(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> A
     """Create or change a contact."""
     return {
         "contact_id": await writer.async_save(
-            msg.get("contact_id"), msg.get("seen"), msg["changes"]
+            msg.get("contact_id"),
+            msg.get("seen"),
+            msg["changes"],
+            backup=msg.get("backup", False),
         )
     }
 
@@ -330,7 +335,10 @@ async def ws_suggestions(
     own = {e.entry_id for e in entries}
     lists = {e.entry_id: e.runtime_data.async_contacts() for e in entries}
     photos = hass.data[DATA_PHOTOS]
-    everything = [c | {"photo_time": photos.time(c)} for c in async_all_contacts(hass)]
+    everything = [
+        c | {"photo_time": photos.time(c), "photo_id": photos.photo_id(c)}
+        for c in async_all_contacts(hass)
+    ]
     dismissed = set(journal.dismissed)
 
     def find() -> dict[str, Any]:
@@ -341,6 +349,8 @@ async def ws_suggestions(
                 for group in duplicates(contacts, dismissed)
             ],
             "same": same_people(everything, dismissed),
+            # Only these are one entry in the list.
+            "identical": same_people(everything, dismissed, only_identical=True),
             "accounts": account_differences(everything, own, dismissed),
             "photos": [
                 s for s in photo_suggestions(everything) if s["entry_id"] in own

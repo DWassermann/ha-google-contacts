@@ -30,7 +30,7 @@
   window.delay = 0;
   let send;
   const push = () => send({ contacts: window.contacts, accounts });
-  Object.assign(window, { contact, push });
+  Object.assign(window, { contact, push, accounts });
   const hass = {
     language: "en", user: { id: "1" }, entities: {},
     states: { "person.jane": { attributes: { friendly_name: "Jane", user_id: "1" } } },
@@ -40,7 +40,7 @@
       window.calls.push(message);
       await new Promise((done) => setTimeout(done, window.delay));
       const command = message.type.split("/")[1];
-      if (command === "suggestions") return { same: [], duplicates: [], photos: [], accounts: [], undo: [], addresses: window.addresses || [] };
+      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: [], photos: [], accounts: window.pairs || [], undo: [], addresses: window.addresses || [] };
       if (window.fail === command) throw { code: "google_error", message: "no" };
       if (command === "address_search") return window.online;
       if (command === "address_complete") return window.completed;

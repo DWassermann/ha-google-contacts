@@ -112,6 +112,14 @@ class PhotoLog:
                 return seen["time"]
         return None
 
+    @callback
+    def photo_id(self, contact: dict[str, Any]) -> str | None:
+        """Return what identifies the picture, which a copy shares with its original."""
+        for seen in self._log.get(contact["id"], {}).get("seen", []):
+            if seen["url"] == contact["photo"]:
+                return seen.get("copy_of") or seen["hash"]
+        return None
+
     async def async_run(self) -> None:
         """Note new photos."""
         entries = self._entries()
@@ -204,6 +212,11 @@ class PhotoLog:
                 await self._async_look(
                     entry.entry_id, contact_id, self.time(original) or UNKNOWN
                 )
+                url = entry.runtime_data.data[contact_id]["photo"]
+                for seen in self._log[contact_id]["seen"]:
+                    if seen["url"] == url:
+                        seen["copy_of"] = self.photo_id(original)
+                self.revision += 1
             except _ERRORS as err:
                 _LOGGER.debug("Copied photo not read: %s", err)
             await self._store.async_save(self._log)

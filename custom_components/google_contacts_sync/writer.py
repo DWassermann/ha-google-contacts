@@ -110,7 +110,12 @@ class Writer:
         self._journal = hass.data[DATA_JOURNAL]
 
     async def async_save(
-        self, contact_id: str | None, seen: str | None, changes: dict[str, Any]
+        self,
+        contact_id: str | None,
+        seen: str | None,
+        changes: dict[str, Any],
+        *,
+        backup: bool = False,
     ) -> str:
         """Create or change a contact and return its id."""
         async with self._coordinator.write_lock:
@@ -124,6 +129,8 @@ class Writer:
                 if seen and updated(person) != seen:
                     self._coordinator.async_apply({contact_id: person})
                     raise ChangedMeanwhile("The contact was changed somewhere else")
+                if backup:
+                    await self._async_backup("sync", person, [])
                 body = difference(person, edited(person, changes))
                 if not body:
                     return contact_id

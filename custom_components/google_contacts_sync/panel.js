@@ -2,7 +2,7 @@
 const D = "google_contacts_sync";
 const TEXT = {
   en: {
-    search: "Search contacts", all: "All", noPhoto: "No photo", acTitle: "Compare accounts", acHint: "These people are in both accounts, but one of them knows more. You choose what to copy. Notes and labels stay private.", acCheck: "Complete", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Copy {n} details", copy1: "Copy 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …", notWith: "Not in {who}’s contacts", takeC: "Add", taken: "Added to {who}’s contacts", twice: "{who} already has a contact named {name}. Add another one?", takenNote: "Notes, labels and relationships are not copied.", noPic: "Added, but without the photo.",
+    search: "Search contacts", all: "All", noPhoto: "No photo", pName: "Name", isDifferent: "different", both: "Leave both", differs: "Which one is right for both?", undoSync: "Synchronized", acTitle: "Compare accounts", acHint: "These people are in both accounts, but not with the same details. Once both are the same, they become one entry in the list. Notes, labels and relationships stay private.", acCheck: "Synchronize", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Synchronize {n} details", copy1: "Synchronize 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …", notWith: "Not in {who}’s contacts", takeC: "Add", taken: "Added to {who}’s contacts", twice: "{who} already has a contact named {name}. Add another one?", takenNote: "Notes, labels and relationships are not copied.", noPic: "Added, but without the photo.",
     noAccount: "No Google account is connected yet. Add one under Settings > Devices & services.",
     lost: "The contacts could not be loaded.", retry: "Try again",
     call: "Call", message: "Message", email: "Email", route: "Map", edit: "Edit", remove: "Delete", back: "Back", menu: "Menu", add: "New contact",
@@ -20,7 +20,7 @@ const TEXT = {
     changed_meanwhile: "The contact was changed somewhere else in the meantime. Please check it again.", google_error: "Google did not accept the change: {m}", failed: "That didn't work: {m}", badPhoto: "This picture could not be read.", badDate: "Please check the birthday.", empty: "Please enter a name, a phone number or an email address.", discard: "Discard your changes?", yes: "Discard",
   },
   de: {
-    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber eins davon weiß mehr. Du wählst aus, was übernommen wird. Notizen und Labels bleiben privat.", acCheck: "Ergänzen", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben übernehmen", copy1: "1 Angabe übernehmen", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …", notWith: "Fehlt in den Kontakten von {who}", takeC: "Übernehmen", taken: "In die Kontakte von {who} übernommen", twice: "{who} hat schon einen Kontakt namens {name}. Trotzdem noch einen anlegen?", takenNote: "Notizen, Labels und Beziehungen werden nicht mitkopiert.", noPic: "Übernommen, aber ohne das Foto.",
+    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", pName: "Name", isDifferent: "verschieden", both: "Beide so lassen", differs: "Was gilt für beide?", undoSync: "Synchronisiert", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber nicht mit denselben Angaben. Sobald beide gleich sind, werden sie in der Liste zu einem Eintrag. Notizen, Labels und Beziehungen bleiben privat.", acCheck: "Synchronisieren", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben synchronisieren", copy1: "1 Angabe synchronisieren", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …", notWith: "Fehlt in den Kontakten von {who}", takeC: "Übernehmen", taken: "In die Kontakte von {who} übernommen", twice: "{who} hat schon einen Kontakt namens {name}. Trotzdem noch einen anlegen?", takenNote: "Notizen, Labels und Beziehungen werden nicht mitkopiert.", noPic: "Übernommen, aber ohne das Foto.",
     noAccount: "Es ist noch kein Google-Konto verbunden. Füge eins unter Einstellungen > Geräte & Dienste hinzu.",
     lost: "Die Kontakte konnten nicht geladen werden.", retry: "Erneut versuchen",
     call: "Anrufen", message: "Nachricht", email: "E-Mail", route: "Karte", edit: "Bearbeiten", remove: "Löschen", back: "Zurück", menu: "Menü", add: "Neuer Kontakt",
@@ -171,12 +171,15 @@ class ContactsPanel extends HTMLElement {
     try { this.sug = await this._load(this._h.callWS({ type: D + "/suggestions" })); this._sugOk = true; } catch (e) { return; }
     const before = JSON.stringify([...this.twins]); this.twins = new Map();
     for (const pair of this.sug.same || []) { const k = pair.map((x) => x.entry_id + "/" + x.contact_id); k.forEach((x) => this.twins.set(x, [...new Set([...(this.twins.get(x) || []), ...k.filter((y) => y !== x)])])); }
-    if (JSON.stringify([...this.twins]) !== before) this._list(); else this._chips(); if (this.view.n === "tidy" || this.view.n === "contact") this._show();
+    // Only what is the same in both accounts is one entry in the list.
+    const same = JSON.stringify([...(this.same || [])]); this.same = new Set((this.sug.identical || []).map((p) => p.map((x) => x.entry_id + "/" + x.contact_id).sort().join("|")));
+    if (JSON.stringify([...this.twins]) !== before || JSON.stringify([...this.same]) !== same) this._list(); else this._chips(); if (this.view.n === "tidy" || this.view.n === "contact") this._show();
   }
 
   // ---- helpers
   // The same person's contacts in the other accounts
   others(c) { return (this.twins.get(keyOf(c)) || []).map((k) => this.get(k)).filter(Boolean); }
+  joined(c) { return this.others(c).filter((o) => this.same?.has([keyOf(c), keyOf(o)].sort().join("|"))); }
   mine(c) { const a = this.account(c.source.entry_id), p = this._h.states[a.person]; return (p && p.attributes.user_id === this._h.user?.id ? 2 : 0) + (a.can_edit ? 1 : 0); }
   get(k) { return this.contacts.find((c) => keyOf(c) === k); }
   account(id) { return this.accounts.find((a) => a.entry_id === id) || {}; }
@@ -268,7 +271,7 @@ class ContactsPanel extends HTMLElement {
     if (!this._pick && !this.filter.startsWith("a:")) {
       // People in several accounts get one row: the contact from the user's own account, if it is there
       const seen = new Set(), all = new Set(hits.map(keyOf));
-      hits = [...hits].sort((a, b) => this.mine(b) - this.mine(a)).filter((c) => { if (seen.has(keyOf(c))) return false; for (const o of this.others(c)) if (all.has(keyOf(o))) seen.add(keyOf(o)); return true; });
+      hits = [...hits].sort((a, b) => this.mine(b) - this.mine(a)).filter((c) => { if (seen.has(keyOf(c))) return false; for (const o of this.joined(c)) if (all.has(keyOf(o))) seen.add(keyOf(o)); return true; });
     }
     if (!hits.length) return mid(this.tx("none"));
     const cmp = new Intl.Collator(this._h.language).compare;
@@ -279,7 +282,7 @@ class ContactsPanel extends HTMLElement {
     }).join("");
   }
   row(c, a, both) {
-    const k = keyOf(c), more = both ? this.others(c) : []; if (!c.photo && more.some((o) => o.photo)) c = { ...c, photo: more.find((o) => o.photo).photo };
+    const k = keyOf(c), more = both ? this.joined(c) : []; if (!c.photo && more.some((o) => o.photo)) c = { ...c, photo: more.find((o) => o.photo).photo };
     return `<button class="row${this.view.k === k ? " on" : ""}" data-a="${a}" data-k="${esc(k)}">${this.avatar(c)}<span class="t"><b>${esc(c.name || "–")}</b><small>${esc(this.sub(c))}</small></span>${this.accounts.length > 1 ? `<span class="src">${[c, ...more].map((o) => this.face(o.source.entry_id)).join("")}</span>` : ""}</button>`;
   }
 
@@ -539,39 +542,50 @@ class ContactsPanel extends HTMLElement {
       + (s.duplicates.length ? `<h2>${this.tx(s.duplicates.length > 1 ? "dups" : "dup1", { n: s.duplicates.length })}</h2>` : "") + s.duplicates.map((g, i) => { const l = g.ids.map((x) => this.get(g.entry_id + "/" + x)).filter(Boolean); return l.length < 2 ? "" : `<div class="card"><div class="why"><span>${this.tx(g.score > 1 ? "sure" : "likely")}</span>${g.reasons.map((r) => `<span>${this.tx(R[r] || r)}</span>`).join("")}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="compare" data-i="${i}">${this.tx("check")}</button><button class="btn" data-a="dismiss" data-i="${i}">${this.tx("different")}</button></div></div>`; }).join("")
       + (s.accounts.length ? `<h2>${this.tx("acTitle")}</h2><p class="note">${this.tx("acHint")}</p>` + s.accounts.map((g, i) => {
         const l = g.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id)).filter(Boolean); if (l.length < 2) return "";
-        const lacks = g.sides.map((x) => { const k = Object.keys(x.missing).filter((f) => f !== "photo" || !x.newer_photo), who = this.who(x.entry_id); return (k.length ? `<span>${esc(this.tx("lacks", { who }))}: ${esc(k.map((f) => this.tx(f === "photo" ? "photoShort" : f)).join(", "))}</span>` : "") + (x.newer_photo ? `<span>${esc(this.tx("newPhoto", { who }))}</span>` : ""); }).join("");
+        const other = Object.keys(g.differs || {}).map((f) => `<span>${esc(this.tx({ name: "pName", photo: "photoShort" }[f] || f))}: ${esc(this.tx("isDifferent"))}</span>`).join("");
+        const lacks = other + g.sides.map((x) => { const k = Object.keys(x.missing).filter((f) => f !== "photo" || !x.newer_photo), who = this.who(x.entry_id); return (k.length ? `<span>${esc(this.tx("lacks", { who }))}: ${esc(k.map((f) => this.tx(f === "photo" ? "photoShort" : f)).join(", "))}</span>` : "") + (x.newer_photo ? `<span>${esc(this.tx("newPhoto", { who }))}</span>` : ""); }).join("");
         return `<div class="card"><div class="why"><span>${this.tx(g.score > 1 ? "sure" : "likely")}</span>${lacks}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="sync" data-i="${i}">${this.tx("acCheck")}</button><button class="btn" data-a="keep" data-i="${i}">${this.tx("keep")}</button><button class="btn" data-a="notSame" data-i="${i}">${this.tx("different")}</button></div></div>`;
       }).join("") : "")
       + this._norm().filter((x) => x.items.length || (x.incomplete && this.account(x.entry_id)?.address_search)).map((x) => `<h2>${this.tx("normTitle")}</h2><div class="card"><div class="row" style="cursor:default">${icon("map-marker-check-outline")}<span class="t"><b class="wrap">${esc(this.who(x.entry_id))}</b><small class="wrap">${esc(x.items.length ? this.tx(x.items.length === 1 ? "norm1" : "normN", { n: x.items.length }) : this.tx("normWeb", { n: x.incomplete }))}</small></span><button class="btn p" data-a="norm" data-e="${esc(x.entry_id)}">${this.tx("normOpen")}</button></div></div>`).join("")
-      + (s.undo.length ? `<h2>${this.tx("undoTitle")}</h2><div class="box">${s.undo.map((u) => `<div class="li"><span class="t">${esc([...new Set(u.names)].slice(0, 4).join(", ") + (new Set(u.names).size > 4 ? " " + this.tx("more", { n: new Set(u.names).size - 4 }) : ""))}<small>${this.tx({ merge: "undoMerge", addresses: "undoAdr" }[u.action] || "undoDelete")} · ${esc(new Date(u.time).toLocaleString(this._h.language, { dateStyle: "medium", timeStyle: "short" }))}</small></span><button class="btn" data-a="undo" data-u="${esc(u.id)}" data-e="${esc(u.entry_id)}">${this.tx("undo")}</button></div>`).join("")}</div>` : "") + "</div>";
+      + (s.undo.length ? `<h2>${this.tx("undoTitle")}</h2><div class="box">${s.undo.map((u) => `<div class="li"><span class="t">${esc([...new Set(u.names)].slice(0, 4).join(", ") + (new Set(u.names).size > 4 ? " " + this.tx("more", { n: new Set(u.names).size - 4 }) : ""))}<small>${this.tx({ merge: "undoMerge", addresses: "undoAdr", sync: "undoSync" }[u.action] || "undoDelete")} · ${esc(new Date(u.time).toLocaleString(this._h.language, { dateStyle: "medium", timeStyle: "short" }))}</small></span><button class="btn" data-a="undo" data-u="${esc(u.id)}" data-e="${esc(u.entry_id)}">${this.tx("undo")}</button></div>`).join("")}</div>` : "") + "</div>";
   }
   // What one account lacks, as single details that can be ticked
   _lack(m) { return Object.entries(m).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => ({ k, v: x })) : [{ k, v }])); }
   _syncView(v) {
     if (v.done) return; v.done = true;
-    const I = { phones: "phone-outline", emails: "email-outline", addresses: "map-marker-outline", birthday: "cake-variant-outline", company: "domain", links: "link-variant", nickname: "account-outline" }, l = v.s.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id));
+    const I = { phones: "phone-outline", emails: "email-outline", addresses: "map-marker-outline", birthday: "cake-variant-outline", company: "domain", links: "link-variant", aliases: "account-outline", job_title: "briefcase-outline", name: "account-outline" }, l = v.s.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id));
     if (l.some((c) => !c)) return this._close();
     v.seen = l.map((c) => c.updated);
     const newer = (d, i) => d.k === "photo" && v.s.sides[i].newer_photo;
     const line = (d, i, n) => `<label class="li"><input type="checkbox" checked data-s="${i}" data-n="${n}">${newer(d, i) ? this.avatar(l[i], 52) + icon("arrow-right") : ""}${d.k === "photo" ? this.avatar({ name: l[i].name, photo: d.v }, 52) : icon(I[d.k])}<span class="t">${esc(newer(d, i) ? this.tx("newPhotoOf", { who: this.who(v.s.sides[1 - i].entry_id) }) : d.k === "photo" ? this.tx("photoShort") : d.k === "birthday" ? this.date(d.v) : d.v.value ?? d.v)}${newer(d, i) ? `<small>${this.tx("replaces")}</small>` : ""}${d.v.type ? `<small>${esc(this.type(d.v.type))}</small>` : ""}</span></label>`;
     this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("acTitle")}</h2>${l.map((c) => this.row(c, "").replace(/ data-a=""/, " tabindex=-1")).join("")}`
       + v.s.sides.map((x, i) => { const m = this._lack(x.missing); return m.length ? `<h2>${esc(this.tx(x.newer_photo ? "outdated" : "lacks", { who: this.who(x.entry_id) }))}</h2><div class="box">${m.map((d, n) => line(d, i, n)).join("")}</div>` : ""; }).join("")
-      + `<div class="btns"><button class="btn p" data-a="copy"></button><button class="btn" data-a="close">${this.tx("cancel")}</button></div></div>`;
-    const b = this.$pane.querySelector("[data-a=copy]"), num = () => { const n = this.$pane.querySelectorAll("input:checked").length; b.textContent = this.tx(n === 1 ? "copy1" : "copyN", { n }); b.disabled = !n; };
+      + this._choices(v, l) + `<div class="btns"><button class="btn p" data-a="copy"></button><button class="btn" data-a="close">${this.tx("cancel")}</button></div></div>`;
+    const b = this.$pane.querySelector("[data-a=copy]"), num = () => { const n = this.$pane.querySelectorAll("input:checked:not([value=both])").length; b.textContent = this.tx(n === 1 ? "copy1" : "copyN", { n }); b.disabled = !n; };
     this.$pane.querySelector(".in").onchange = num; num();
   }
+  // What both have, but differently: one of them for both, first of all what the user's own account says
+  _choices(v, l) {
+    const own = this.mine(l[1]) > this.mine(l[0]) ? 1 : 0, can = l.map((c) => this.account(c.source.entry_id).can_edit);
+    return Object.entries(v.s.differs || {}).map(([k, two]) => {
+      const free = [0, 1].filter((i) => can[1 - i]), on = free.includes(own) ? own : free[0];
+      const text = (i) => (k === "photo" ? this.avatar({ name: l[i].name, photo: two[i] }, 52) : "") + `<span class="t">${k === "photo" ? "" : esc(two[i])}<small>${esc(this.who(l[i].source.entry_id))}</small></span>`;
+      return `<h2>${esc(this.tx({ name: "pName", photo: "photoShort" }[k] || k))}</h2><p class="note">${this.tx("differs")}</p><div class="box">${free.map((i) => `<label class="li"><input type="radio" name="dif-${k}" value="${i}"${i === on ? " checked" : ""}>${text(i)}</label>`).join("")}<label class="li"><input type="radio" name="dif-${k}" value="both"><span class="t">${this.tx("both")}</span></label></div>`;
+    }).join("");
+  }
   async _copy(v) {
-    const on = [...this.$pane.querySelectorAll("input:checked")].map((e) => [+e.dataset.s, +e.dataset.n]);
+    const pick = [...this.$pane.querySelectorAll("input[type=radio]:checked:not([value=both])")].map((e) => [e.name.slice(4), +e.value]), on = [...this.$pane.querySelectorAll("input[type=checkbox]:checked")].map((e) => [+e.dataset.s, +e.dataset.n]);
     for (const i of [0, 1]) {
-      const x = v.s.sides[i], y = v.s.sides[1 - i], c = this.get(x.entry_id + "/" + x.contact_id), all = this._lack(x.missing), ch = {}; let photo = false;
+      const x = v.s.sides[i], y = v.s.sides[1 - i], c = this.get(x.entry_id + "/" + x.contact_id), all = this._lack(x.missing), ch = {}; let photo = false, over = false;
+      for (const [k, from] of pick) if (from !== i) { const o = this.get(y.entry_id + "/" + y.contact_id); over = true; if (k === "photo") photo = true; else if (k === "name") Object.assign(ch, { given_name: o.given_name, family_name: o.family_name }); else ch[k] = v.s.differs[k][from]; }
       for (const [s, n] of on) {
         if (s !== i) continue; const { k, v: d } = all[n];
-        if (k === "photo") photo = true;
+        if (k === "photo") { photo = true; over ||= x.newer_photo; } else if (k === "aliases") (ch.aliases ||= [...c.aliases]).push(d);
         else if (typeof d === "object") (ch[k] ||= c[k].map((z) => ({ value: z.value, type: z.type || "" }))).push({ ...d, type: d.type || "" });
         else ch[k] = d;
       }
       const to = { entry_id: x.entry_id, contact_id: x.contact_id };
-      if (Object.keys(ch).length && !(await this._ws("save", { ...to, seen: v.seen[i], changes: ch }))) return this._again();
+      if ((over || Object.keys(ch).length) && !(await this._ws("save", { ...to, seen: v.seen[i], changes: ch, ...(over ? { backup: true } : {}) }))) return this._again();
       if (photo && !(await this._ws("photo", { ...to, from: { entry_id: y.entry_id, contact_id: y.contact_id } }))) return this._again();
     }
     this._say(this.tx("saved")); this._again();

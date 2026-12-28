@@ -456,3 +456,14 @@ async def test_contact_from_another_account(hass, ws, google):
     assert copy_["addresses"][0]["city"] == "Ort"
     assert copy_["phoneNumbers"][0]["value"] == "0171 1234567"
     assert copy_["birthdays"][0]["date"]["year"] == 1980
+
+
+async def test_backup_before_overwriting(hass, ws, google):
+    contact_id = google.add("Stephanie Muster")
+    changes = {"given_name": "Steffi"}
+    await ws("save", contact_id=contact_id, changes=changes, backup=True)
+    assert await names(hass) == ["Steffi Muster"]
+    [undo] = (await ws("suggestions"))["undo"]
+    assert (undo["action"], undo["names"]) == ("sync", ["Stephanie Muster"])
+    await ws("undo", backup_id=undo["id"])
+    assert await names(hass) == ["Stephanie Muster"]

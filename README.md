@@ -14,12 +14,12 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - **Social profiles and links**
 - **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
 - **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one
-- **Comparing accounts**: when two accounts have the same person, see what each one lacks and copy the details you choose. That includes a photo one of them is missing, and one that was replaced in the other account: the newer photo is suggested, and nothing changes until you confirm it. Notes and labels stay private
+- **Comparing accounts**: when two accounts have the same person, see what each one lacks and where they differ, choose what is right, and make both the same with one tap. Short names such as Bill and William are recognized. That includes a photo one of them is missing, and one that was replaced in the other account: the newer photo is suggested, and nothing changes until you confirm it. Notes and labels stay private
 - **Address suggestions** while typing, from your other contacts and, if you turn it on, from OpenStreetMap
 - **Moving together**: when you change an address, related people can get the new one as well
 - **Tidying up addresses** in one go: spelled the usual way, with missing postcodes and towns. You choose from a list, and can undo all of it
 - **Taking over a contact** that only another account has, with one tap. Notes, labels and relationships are not copied
-- **One row per person**: someone who is in several accounts is listed once, and you can switch between the contacts
+- **One entry per person**: once two accounts have the same details about someone, they are listed once. Until then, both contacts are listed
 - **Undo** for merged and deleted contacts, from a backup that is made before anything is written
 - Updates from Google every 5 minutes that fetch only what changed. A button on the page syncs right away. Changes you make go to Google right away
 - A sensor per account with the number of contacts, and the action `google_contacts_sync.search`

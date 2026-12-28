@@ -267,3 +267,54 @@ def test_forms_of_names():
     assert same("Bill", "William")
     assert not same("Max", "Moritz")
     assert not same("Xyz", "Xyz")
+
+
+def test_only_identical_contacts_are_one_entry():
+    phone = ["0171 1234567"]
+    a = contact(1, "Steffi Muster", phone, source={"entry_id": "a"})
+    b = contact(2, "Stephanie Muster", phone, source={"entry_id": "b"})
+
+    def joined():
+        return len(same_people([a, b], set(), only_identical=True)) == 1
+
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"name": ["Steffi Muster", "Stephanie Muster"]}
+    assert not joined()
+    b |= {"given_name": "Steffi", "name": "Steffi Muster"}
+    assert joined()
+    # What is personal doesn't count.
+    a |= {"note": "x", "labels": ["y"], "relations": [{"value": "z", "type": ""}]}
+    assert joined()
+    b["aliases"] = ["Tiffy"]
+    assert not joined()
+    a["aliases"] = ["tiffy"]
+    assert joined()
+    a["job_title"], b["job_title"] = "Chefin", "Leiterin"
+    [found] = account_differences([a, b], {"a"}, set())
+    assert found["differs"] == {"job_title": ["Chefin", "Leiterin"]}
+    assert account_differences([a, b], set(), set()) == []
+    assert account_differences([a, b], {"a"}, {found["ignore"]}) == []
+    b["job_title"] = "Chefin"
+
+    # Two photos: unknown at first, then different, or a copy
+    a |= {
+        "photo": "https://x/1",
+        "own_photo": True,
+        "photo_time": None,
+        "photo_id": None,
+    }
+    b |= {
+        "photo": "https://x/2",
+        "own_photo": True,
+        "photo_time": None,
+        "photo_id": None,
+    }
+    assert not joined()
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+    a |= {"photo_time": 0.0, "photo_id": "one"}
+    b |= {"photo_time": 0.0, "photo_id": "two"}
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"photo": ["https://x/1", "https://x/2"]}
+    b["photo_id"] = "one"
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+    assert joined()

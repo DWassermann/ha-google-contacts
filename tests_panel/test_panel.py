@@ -282,3 +282,35 @@ def test_tidy_up_addresses(page):
     # One batch, so that one undo is enough
     assert len({c["batch"] for c in calls}) == 1
     assert "people/c1" not in {i["contact_id"] for c in calls for i in c["items"]}
+
+
+def test_different_contacts_are_two_entries(page):
+    page.evaluate(
+        """() => {
+      const P = document.querySelector("google-contacts-sync-panel"), side = (n, e, missing = {}) => ({ entry_id: e, contact_id: "people/c" + n, missing, newer_photo: false });
+      window.contacts = [contact(1, "a", "Steffi", "Muster"), contact(2, "b", "Stephanie", "Muster")];
+      window.accounts.forEach((a) => { a.can_edit = true; });
+      window.same = [[side(1, "a"), side(2, "b")]];
+      window.pairs = [{ score: 2, reasons: ["name"], ignore: "k", differs: { name: ["Steffi Muster", "Stephanie Muster"] }, sides: [side(1, "a"), side(2, "b", { aliases: ["Tiffy"] })] }];
+      push(); P._suggest();
+    }"""
+    )
+    page.wait_for_timeout(300)
+    expect(page.locator(".rows .row")).to_have_count(2)
+    page.locator("[data-a=tidy]").click()
+    page.locator("[data-a=sync]").click()
+    # Jane's own spelling is the first choice, and leaving both is possible.
+    expect(page.locator("input[type=radio]")).to_have_count(3)
+    expect(page.locator("input[type=radio]").first).to_be_checked()
+    page.evaluate("() => { window.identical = window.same; window.pairs = []; }")
+    page.locator("[data-a=copy]").click()
+    expect(page.locator(".toast")).to_have_text("Saved")
+    saved = last(page, "save")
+    assert (saved["contact_id"], saved["backup"]) == ("people/c2", True)
+    assert saved["changes"] == {
+        "given_name": "Steffi",
+        "family_name": "Muster",
+        "aliases": ["Tiffy"],
+    }
+    # Now they are the same, so they become one entry.
+    expect(page.locator(".rows .row")).to_have_count(1)
