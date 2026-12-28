@@ -22,7 +22,8 @@ Home Assistant's backups contain these files as well, so encrypt them.
 
 ## Who can see what
 
-- Every signed-in Home Assistant user can read the contacts of all connected accounts.
+- Every signed-in Home Assistant user can read the contacts of all connected accounts, except for IBANs. Those are sent only to people who can change the account, and never by the search action.
+- IBANs are saved as a custom field at Google and in the local copy, not encrypted there. Don't save them if you don't want that.
 - Administrators can change all accounts, everyone else only the one that their person is set for.
 - Only connect an account if its owner agrees, and tell people who use your Home Assistant.
 - The diagnostics download contains numbers only, no names, addresses, email addresses or tokens.

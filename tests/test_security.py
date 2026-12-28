@@ -16,6 +16,7 @@ from custom_components.google_contacts_sync.const import DOMAIN
 
 from .conftest import CONNECTIONS, GROUPS, person
 
+IBAN = "DE89370400440532013000"  # The well-known example
 ROOT = Path(__file__).parent.parent
 CODE = ROOT / "custom_components" / DOMAIN
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
@@ -69,7 +70,11 @@ async def account(hass, aioclient_mock, make_entry):
         json={
             "connections": [
                 person(1, "Erika Muster", phoneNumbers=[{"value": "0171 1234567"}]),
-                person(2, "Max Muster"),
+                person(
+                    2,
+                    "Max Muster",
+                    userDefined=[{"key": "IBAN", "value": IBAN}],
+                ),
             ],
             "nextSyncToken": "private-sync-token",
         },
@@ -108,6 +113,35 @@ async def test_every_write_is_refused_to_others(
     assert aioclient_mock.call_count == calls
 
 
+async def test_ibans_only_for_those_who_can_edit(
+    hass, account, hass_ws_client, hass_admin_user
+):
+    async def seen():
+        client = await hass_ws_client(hass)
+        await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+        assert (await client.receive_json())["success"]
+        event = (await client.receive_json())["event"]
+        manifest = json.loads((CODE / "manifest.json").read_text())
+        assert event["version"] == manifest["version"]
+        contacts = event["contacts"]
+        await client.send_json_auto_id({"type": f"{DOMAIN}/suggestions"})
+        return contacts, json.dumps(await client.receive_json())
+
+    contacts, _ = await seen()
+    assert IBAN in json.dumps(contacts)
+    # An action can be called by anyone, and its answer ends up in traces.
+    answer = await hass.services.async_call(
+        DOMAIN, "search", {"query": "max"}, blocking=True, return_response=True
+    )
+    assert len(answer["contacts"]) == 1
+    assert IBAN not in json.dumps(answer)
+
+    hass_admin_user.groups = []
+    contacts, suggestions = await seen()
+    assert len(contacts) == 2
+    assert IBAN not in json.dumps(contacts) + suggestions
+
+
 async def test_nobody_is_let_in_without_signing_in(hass, account, hass_client_no_auth):
     client = await hass_client_no_auth()
     # The page itself is public, like all of Home Assistant's frontend, and holds no data.
@@ -125,7 +159,14 @@ async def test_nothing_personal_in_states_or_logs(hass, account, caplog):
     ours = "\n".join(
         r.getMessage() for r in caplog.records if r.name.startswith("custom_components")
     )
-    for private in ("Erika", "0171", "token-jane", "private-sync-token", "refresh"):
+    for private in (
+        "Erika",
+        "0171",
+        IBAN,
+        "token-jane",
+        "private-sync-token",
+        "refresh",
+    ):
         assert private not in states
         assert private not in ours
 

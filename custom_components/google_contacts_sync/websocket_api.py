@@ -19,6 +19,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.loader import async_get_loaded_integration
 
 from .addresses import DATA_SEARCH, proposals
 from .api import ApiError
@@ -29,6 +30,7 @@ from .const import (
     DOMAIN,
     SIGNAL_CHANGED,
 )
+from .contact import without_ibans
 from .coordinator import ContactsConfigEntry
 from .geocode import DATA_GEOCODER, SIGNAL_GEOCODED
 from .matching import account_differences, duplicates, photo_suggestions, same_people
@@ -68,6 +70,9 @@ CHANGES = vol.Schema(
         vol.Optional("family_name"): _TEXT,
         vol.Optional("nickname"): _TEXT,
         vol.Optional("aliases"): vol.All([_TEXT], vol.Length(max=20)),
+        vol.Optional("ibans"): vol.All(
+            [vol.Match(r"^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$")], vol.Length(max=10)
+        ),
         vol.Optional("company"): _TEXT,
         vol.Optional("job_title"): _TEXT,
         vol.Optional("emails"): _VALUES,
@@ -90,8 +95,12 @@ def _entries(hass: HomeAssistant) -> list[ContactsConfigEntry]:
 
 @callback
 def async_all_contacts(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Return the contacts of every loaded account."""
-    return [c for e in _entries(hass) for c in e.runtime_data.async_contacts()]
+    """Return the contacts of every loaded account, as everyone may see them."""
+    return [
+        without_ibans(c)
+        for e in _entries(hass)
+        for c in e.runtime_data.async_contacts()
+    ]
 
 
 @callback
@@ -163,8 +172,14 @@ def ws_subscribe(
     def send() -> None:
         nonlocal last
         event = {
+            # A page that was open during an update is an old one, and loads itself again.
+            "version": str(async_get_loaded_integration(hass, DOMAIN).version),
             "photos": hass.data[DATA_PHOTOS].revision,
-            "contacts": async_all_contacts(hass),
+            "contacts": [
+                c if _can_edit(hass, connection, e) else without_ibans(c)
+                for e in _entries(hass)
+                for c in e.runtime_data.async_contacts()
+            ],
             "accounts": [
                 {
                     "entry_id": e.entry_id,

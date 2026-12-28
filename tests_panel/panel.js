@@ -6,7 +6,7 @@
   ];
   const contact = (id, entry, given, family, more = {}) => ({
     id: "people/c" + id, updated: "t" + id, name: `${given} ${family}`.trim(), given_name: given, family_name: family,
-    nickname: "", aliases: [], company: "", job_title: "", emails: [], phones: [], links: [], relations: [], addresses: [],
+    nickname: "", aliases: [], company: "", job_title: "", emails: [], phones: [], links: [], relations: [], addresses: [], ibans: [],
     birthday: null, note: "", labels: [], photo: null, own_photo: false,
     source: { entry_id: entry, account: entry === "a" ? "jane@example.com" : "joe@example.com", person: null }, ...more,
   });
@@ -29,7 +29,7 @@
   window.calls = [];
   window.delay = 0;
   let send;
-  const push = () => send({ contacts: window.contacts, accounts });
+  const push = () => send({ contacts: window.contacts, accounts, version: window.version || "1" });
   Object.assign(window, { contact, push, accounts });
   const hass = {
     language: "en", user: { id: "1" }, entities: {},

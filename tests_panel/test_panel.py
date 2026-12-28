@@ -9,7 +9,7 @@ HERE = Path(__file__).parent
 PANEL = HERE.parent / "custom_components/google_contacts_sync/panel.js"
 HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <style>html,body{margin:0;height:100%}</style><body>
-<script type=module src="/panel.js"></script>"""
+<script type=module src="/panel.js?v=1"></script>"""
 
 
 @pytest.fixture(scope="module")
@@ -28,7 +28,7 @@ def page(browser):
 
     def answer(route):
         url = route.request.url
-        if url.endswith("/panel.js"):
+        if "/panel.js" in url:
             route.fulfill(content_type="text/javascript", body=PANEL.read_text())
         elif url == "http://ha.test/contacts":
             route.fulfill(content_type="text/html", body=HTML)
@@ -361,3 +361,45 @@ def test_paypal(page):
     )
     expect(page.locator(".pane h1")).to_have_text("Carl Fake")
     expect(page.locator(".acts a[href*=paypal]")).to_have_count(0)
+
+
+def test_iban(page):
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    page.locator("[data-a=addVal][data-f=ibans]").click()
+    field = page.locator("[data-v=ibans] input")
+    # One wrong digit
+    field.fill("DE89 3704 0044 0532 0130 01")
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".toast")).to_contain_text("Please check this IBAN")
+    assert last(page, "save") is None
+    field.fill("de89 3704 0044 0532 0130 00")
+    page.locator("[data-a=save]").click()
+    shown = page.locator("[data-a=copyIban]")
+    expect(shown).to_contain_text("DE89 3704 0044 0532 0130 00")
+    assert last(page, "save")["changes"] == {"ibans": ["DE89370400440532013000"]}
+    page.evaluate(
+        "() => { window.copied = []; document.execCommand = () => window.copied.push(document.activeElement.value) > 0; }"
+    )
+    shown.click()
+    expect(page.locator(".toast")).to_have_text("IBAN copied")
+    assert page.evaluate("window.copied") == ["DE89370400440532013000"]
+
+
+def test_reloads_after_an_update(page):
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    page.locator("[name=given_name]").fill("Erica")
+    # Never while something is being edited
+    page.evaluate("() => { window.version = '2'; push(); }")
+    page.wait_for_timeout(200)
+    expect(page.locator("[name=given_name]")).to_have_value("Erica")
+    with page.expect_navigation():
+        page.locator("[data-a=save]").click()
+    # Only once, even if the old page comes back.
+    page.evaluate((HERE / "panel.js").read_text())
+    page.evaluate("() => { window.version = '2'; }")
+    expect(page.locator(".rows .row:not(.sk)")).to_have_count(3)
+    page.evaluate("() => push()")
+    page.wait_for_timeout(300)
+    assert page.evaluate("window.version") == "2"
