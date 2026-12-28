@@ -266,3 +266,31 @@ def test_town_after_postcode():
     # What isn't shown in parts must not disappear.
     address = parse_address(value | {"poBox": "7"})
     assert address["value"] == "Fichtenweg 4, Ort 12345, DE"
+
+
+async def test_undo_of_version_0_10(hass, ws, google):  # noqa: F811
+    contact_id = google.add("Erika", addresses=[raw("Musterstraße 1", "12345", "Ort")])
+    await ws("suggestions")
+    journal = hass.data[writer_module.DATA_JOURNAL]
+    journal.backups = [
+        {
+            "id": "old",
+            "entry_id": ws.entry.entry_id,
+            "time": "2026-12-28T06:00:00+00:00",
+            "action": "addresses",
+            "names": ["Erika"],
+            "kept": None,
+            "deleted": [],
+            "photos": {},
+            "people": [
+                {
+                    "id": contact_id,
+                    "before": [raw("Musterstr. 1", "12345", "Ort")],
+                    "after": ["Musterstraße 1, 12345 Ort"],
+                }
+            ],
+        }
+    ]
+    assert await ws("undo", backup_id="old") is None
+    [address] = google.people[contact_id]["addresses"]
+    assert address["streetAddress"] == "Musterstr. 1"

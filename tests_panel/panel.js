@@ -40,7 +40,7 @@
       window.calls.push(message);
       await new Promise((done) => setTimeout(done, window.delay));
       const command = message.type.split("/")[1];
-      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: [], photos: [], accounts: window.pairs || [], undo: [], addresses: window.addresses || [] };
+      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: [], photos: [], accounts: window.pairs || [], undo: [], addresses: window.addresses || [], phones: window.phones || [] };
       if (window.fail === command) throw { code: "google_error", message: "no" };
       if (command === "address_search") return window.online;
       if (command === "address_complete") return window.completed;

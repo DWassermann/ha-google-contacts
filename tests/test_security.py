@@ -142,6 +142,24 @@ async def test_ibans_only_for_those_who_can_edit(
     assert IBAN not in json.dumps(contacts) + suggestions
 
 
+async def test_shared_account(hass, account, hass_ws_client, hass_admin_user):
+    hass_admin_user.groups = []
+    hass.states.async_set("person.joe", "home", {"user_id": hass_admin_user.id})
+    hass.states.async_set("person.eve", "home", {"user_id": "someone else"})
+    client = await hass_ws_client(hass)
+    for editors, allowed in ((["person.eve"], False), (["person.joe"], True)):
+        hass.config_entries.async_update_entry(account, options={"editors": editors})
+        await hass.async_block_till_done()
+        await client.send_json_auto_id(
+            {
+                "type": f"{DOMAIN}/dismiss",
+                "entry_id": account.entry_id,
+                "ids": ["people/c1", "people/c2"],
+            }
+        )
+        assert (await client.receive_json())["success"] is allowed
+
+
 async def test_nobody_is_let_in_without_signing_in(hass, account, hass_client_no_auth):
     client = await hass_client_no_auth()
     # The page itself is public, like all of Home Assistant's frontend, and holds no data.

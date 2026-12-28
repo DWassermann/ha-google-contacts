@@ -8,7 +8,7 @@ This is a private project without guaranteed response times. Fixes are made for 
 
 ## What is protected, and how
 
-- Changing contacts needs an administrator, or the user whose person the account is set for. Reading is open to every signed-in user of your Home Assistant.
+- Changing contacts needs an administrator, or a user whose person the account is set for or shared with. Reading is open to every signed-in user of your Home Assistant.
 - Tokens are kept by Home Assistant. They go only to Google and are never logged.
 - Contact data is untrusted: the contacts page escapes it and opens only web, phone, text and mail links.
 - There are no Python dependencies besides Home Assistant, and the page loads no code from other servers.

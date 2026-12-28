@@ -403,3 +403,91 @@ def test_reloads_after_an_update(page):
     page.evaluate("() => push()")
     page.wait_for_timeout(300)
     assert page.evaluate("window.version") == "2"
+
+
+def test_nothing_is_shortened_by_accident(page):
+    show = """(can) => {
+      const P = document.querySelector("google-contacts-sync-panel"), side = (n, e) => ({ entry_id: e, contact_id: "people/c" + n, missing: {}, newer_photo: false });
+      window.contacts = [contact(1, "a", "Aida", "Muster"), contact(2, "b", "Aida", "")];
+      window.accounts[1].can_edit = can;
+      push();
+      P._go({ n: "sync", back: { n: "tidy" }, s: { differs: { name: ["Aida Muster", "Aida"] }, sides: [side(1, "a"), side(2, "b")] } });
+    }"""
+    page.evaluate(show, False)
+    # Only the short name could be copied, so nothing is chosen, and the page says why.
+    expect(page.locator("input[value=both]")).to_be_checked()
+    expect(page.locator("[data-a=copy]")).to_be_disabled()
+    expect(page.locator(".pane")).to_contain_text("You may not change joe")
+    page.evaluate(show, True)
+    expect(page.locator("input[type=radio]:checked")).to_have_value("0")
+    expect(page.locator(".pane")).not_to_contain_text("You may not change")
+
+
+def test_tidy_up_phone_numbers(page):
+    page.evaluate(
+        """() => {
+      window.phones = [{ entry_id: "a", items: [{ contact_id: "people/c1", seen: "t1", key: "k1", original: "0171 1234567", text: "+49 171 1234567", phone: "+49 171 1234567" }] }];
+      document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    expect(page.locator(".pane")).to_contain_text("1 phone number could be")
+    page.locator("[data-a=norm]").click()
+    expect(page.locator(".pane h2")).to_have_text("Tidy up phone numbers")
+    expect(page.locator(".norm")).to_contain_text("+49 171 1234567")
+    page.locator("[data-a=normApply]").click()
+    expect(page.locator(".toast")).to_contain_text("1 contacts changed")
+    [item] = last(page, "address_apply")["items"]
+    assert item["phone"] == "+49 171 1234567"
+
+
+def test_edit_before_synchronizing(page):
+    page.evaluate(
+        """() => {
+      const side = (n, e, missing = {}) => ({ entry_id: e, contact_id: "people/c" + n, missing, newer_photo: false });
+      window.contacts = [contact(1, "a", "Aida", "Kulasim"), contact(2, "b", "Aida", "")];
+      window.pairs = [{ score: 1, reasons: ["phone"], ignore: "k", differs: { name: ["Aida Kulasim", "Aida"] }, sides: [side(1, "a"), side(2, "b")] }];
+      push(); document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    page.locator("[data-a=sync]").click()
+    # Only one's own contact can be edited, but both can be looked at.
+    expect(page.locator(".duo [data-a=editHere]")).to_have_count(1)
+    page.locator(".duo .row").nth(1).click()
+    expect(page.locator(".pane h1")).to_have_text("Aida")
+    page.locator("[data-a=close]").click()
+    expect(page.locator(".duo .row")).to_have_count(2)
+
+    page.locator("[data-a=editHere]").click()
+    page.locator("[name=family_name]").fill("Kulasin")
+    page.evaluate("() => { window.pairs[0].differs.name[0] = 'Aida Kulasin'; }")
+    page.locator("[data-a=save]").click()
+    # Back where it was, with the new name
+    expect(page.locator(".duo .row").first).to_contain_text("Aida Kulasin")
+    expect(page.locator("[data-a=copy]")).to_have_count(1)
+
+    # If nothing is left to do, the page says so.
+    page.locator("[data-a=editHere]").click()
+    page.locator("[name=family_name]").fill("")
+    page.evaluate("() => { window.pairs = []; }")
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".toast")).to_contain_text("Nothing left")
+
+
+def test_edit_from_the_list_of_numbers(page):
+    page.evaluate(
+        """() => {
+      window.phones = [{ entry_id: "a", items: [{ contact_id: "people/c1", seen: "t1", key: "k1", original: "0171 1234567", text: "+49 171 1234567", phone: "+49 171 1234567" }] }];
+      document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    page.locator("[data-a=norm]").click()
+    box = page.locator(".norm .one")
+    box.uncheck()
+    page.locator(".norm [data-a=editHere]").click()
+    expect(page.locator("[name=given_name]")).to_have_value("Erika")
+    page.locator("[data-a=close]").click()
+    # The choice made before is still there.
+    expect(box).not_to_be_checked()
