@@ -220,10 +220,63 @@ def _same_link(one: str, two: str) -> bool:
     return first == second
 
 
-def missing_from(contact: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
+class Relations:
+    """Finds relationships between people who are both in both accounts.
+
+    Google saves only a name, so it has to be the name that the other account uses.
+    """
+
+    def __init__(
+        self,
+        contacts: list[dict[str, Any]],
+        pairs: list[tuple[dict[str, Any], dict[str, Any]]],
+    ) -> None:
+        """Remember who is called what, and who is the same person."""
+        self._names: defaultdict[tuple[str, frozenset[str]], dict[str, Any]] = (
+            defaultdict(dict)
+        )
+        for contact in contacts:
+            entry_id = contact["source"]["entry_id"]
+            for name in {name_words(contact["name"]), *_full_names(contact)}:
+                self._names[entry_id, name][contact["id"]] = contact
+        self._twins = {
+            (a["id"], b["source"]["entry_id"]): b
+            for one, two in pairs
+            for a, b in ((one, two), (two, one))
+        }
+
+    def _find(self, contact: dict[str, Any], name: str) -> dict[str, Any] | None:
+        found = self._names.get((contact["source"]["entry_id"], name_words(name)), {})
+        return next(iter(found.values())) if len(found) == 1 else None
+
+    def missing(
+        self, contact: dict[str, Any], other: dict[str, Any]
+    ) -> list[dict[str, str]]:
+        """Return other's relationships that contact lacks."""
+        have = {contact["id"]}
+        for relation in contact["relations"]:
+            if known := self._find(contact, relation["value"]):
+                have.add(known["id"])
+        result = []
+        for relation in other["relations"]:
+            person = self._find(other, relation["value"])
+            twin = person and self._twins.get(
+                (person["id"], contact["source"]["entry_id"])
+            )
+            if twin and twin["id"] not in have:
+                have.add(twin["id"])
+                result.append({"value": twin["name"], "type": relation["type"]})
+        return result
+
+
+def missing_from(
+    contact: dict[str, Any],
+    other: dict[str, Any],
+    relations: Relations | None = None,
+) -> dict[str, Any]:
     """Return what other knows about the person that contact does not.
 
-    Notes, labels and relationships are left out: they are personal.
+    Notes and labels are left out: they are personal.
     """
     result: dict[str, Any] = {}
     for field, same in (
@@ -257,6 +310,13 @@ def missing_from(contact: dict[str, Any], other: dict[str, Any]) -> dict[str, An
     have = {a.casefold() for a in (*contact["aliases"], contact["given_name"])}
     if new := [a for a in other["aliases"] if a.casefold() not in have]:
         result["aliases"] = new
+    # None: hidden from this user, so there is nothing to compare.
+    if contact.get("ibans") is not None and (
+        new := [i for i in other.get("ibans") or [] if i not in contact["ibans"]]
+    ):
+        result["ibans"] = new
+    if relations and (new := relations.missing(contact, other)):
+        result["relations"] = new
     if (
         other["photo"]
         and other["photo"] != contact["photo"]
@@ -299,14 +359,16 @@ def _same_photo(one: dict[str, Any], two: dict[str, Any]) -> bool | None:
     return ids[0] == ids[1] or 0 < one["photo_time"] == two["photo_time"]
 
 
-def identical(one: dict[str, Any], two: dict[str, Any]) -> bool:
+def identical(
+    one: dict[str, Any], two: dict[str, Any], relations: Relations | None = None
+) -> bool:
     """Return whether two accounts have the same about a person.
 
-    Notes, labels and relationships don't count: they are personal.
+    Notes and labels don't count: they are personal.
     """
     return (
-        not missing_from(one, two)
-        and not missing_from(two, one)
+        not missing_from(one, two, relations)
+        and not missing_from(two, one, relations)
         and not differences(one, two)
         and not (one["own_photo"] and two["own_photo"] and not _same_photo(one, two))
     )
@@ -325,6 +387,7 @@ def account_differences(
 ) -> list[dict[str, Any]]:
     """Return people in two accounts of which at least one lacks something."""
     result = []
+    relations = Relations(contacts, _same_pairs(contacts, dismissed))
     for a, b in _candidates(contacts):
         pair = sorted((contacts[a], contacts[b]), key=lambda c: c["id"])
         key = pair_key(pair[0]["id"], pair[1]["id"])
@@ -340,7 +403,7 @@ def account_differences(
             {
                 "entry_id": one["source"]["entry_id"],
                 "contact_id": one["id"],
-                "missing": missing_from(one, two)
+                "missing": missing_from(one, two, relations)
                 if one["source"]["entry_id"] in editable
                 else {},
                 # The photo replaces an older one.
@@ -391,9 +454,9 @@ def in_several_accounts(contacts: list[dict[str, Any]]) -> set[str]:
     }
 
 
-def same_people(
-    contacts: list[dict[str, Any]], dismissed: set[str], only_identical: bool = False
-) -> list[list[dict[str, str]]]:
+def _same_pairs(
+    contacts: list[dict[str, Any]], dismissed: set[str]
+) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     """Return pairs of contacts with the same name in two accounts that are one person.
 
     Unclear cases, such as two contacts of that name in one account, are left out.
@@ -411,12 +474,22 @@ def same_people(
             partners[one["id"], second] += 1
             partners[two["id"], first] += 1
     return [
-        [
-            {"entry_id": c["source"]["entry_id"], "contact_id": c["id"]}
-            for c in (one, two)
-        ]
+        (one, two)
         for one, two in pairs
         if partners[one["id"], two["source"]["entry_id"]] == 1
         and partners[two["id"], one["source"]["entry_id"]] == 1
-        and (not only_identical or identical(one, two))
+    ]
+
+
+def same_people(
+    contacts: list[dict[str, Any]], dismissed: set[str], only_identical: bool = False
+) -> list[list[dict[str, str]]]:
+    """Return where to find people who are in two accounts."""
+    pairs = _same_pairs(contacts, dismissed)
+    if only_identical:
+        relations = Relations(contacts, pairs)
+        pairs = [(a, b) for a, b in pairs if identical(a, b, relations)]
+    return [
+        [{"entry_id": c["source"]["entry_id"], "contact_id": c["id"]} for c in pair]
+        for pair in pairs
     ]

@@ -11,17 +11,17 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - A **Contacts** page in the sidebar: search, call, text, open a WhatsApp chat, email, open the address in Google Maps, add, edit and delete
 - **Relationships** such as spouse, child or father, saved in Google. The other side, and brothers and sisters, are worked out from them. When you add a relative whose address differs, you can use one address for both
 - **Nicknames and other names**, as many as you like. Search, relationships and the comparison of accounts know all of them
-- **IBAN**, checked for typing errors, saved as a custom field in Google Contacts and copied with one tap. Only people who can change an account see its IBANs, and they are not copied between accounts
+- **IBAN**, checked for typing errors, saved as a custom field in Google Contacts and copied with one tap. Only people who can change an account see its IBANs
 - **PayPal**: label an email address as PayPal, or add a PayPal.Me link, and pay the person from their page. A PayPal.Me link opens the person directly. PayPal has no such link for email addresses, so the address is copied for you to paste
 - **Social profiles and links**
 - **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
 - **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one
-- **Comparing accounts**: when two accounts have the same person, see what each one lacks and where they differ, choose what is right, and make both the same with one tap. Short names such as Bill and William are recognized. That includes a photo one of them is missing, and one that was replaced in the other account: the newer photo is suggested, and nothing changes until you confirm it. Notes and labels stay private
+- **Comparing accounts**: when two accounts have the same person, see what each one lacks and where they differ, choose what is right, and make both the same with one tap. Short names such as Bill and William are recognized. That includes a photo one of them is missing, and one that was replaced in the other account: the newer photo is suggested, and nothing changes until you confirm it. Relationships are included if both people are in both accounts. Notes and labels stay private
 - **Address suggestions** while typing, from your other contacts and, if you turn it on, from OpenStreetMap
 - **Moving together**: when you change an address, related people can get the new one as well
 - **Tidying up addresses** in one go: spelled the usual way, with missing postcodes and towns. You choose from a list, and can undo all of it
 - **Tidying up phone numbers** the same way, with the country code. Complete for German numbers, with the code only for Austria and Switzerland, and others stay as they are
-- **Taking over a contact** that only another account has, with one tap. Notes, labels and relationships are not copied
+- **Taking over a contact** that only another account has, with one tap. Notes and labels are not copied
 - **One entry per person**: once two accounts have the same details about someone, they are listed once. Until then, both contacts are listed
 - **Undo** for merged and deleted contacts, from a backup that is made before anything is written
 - Updates from Google every 5 minutes that fetch only what changed. A button on the page syncs right away. Changes you make go to Google right away
@@ -50,7 +50,7 @@ New versions show up as updates there. Each one is released only after all tests
 ## Privacy
 
 - Contacts are stored in Home Assistant's `.storage` folder and are deleted from it when you remove the account.
-- Every signed-in Home Assistant user can read the contacts of all accounts. Administrators can change all of them, everyone else only those of the account that their person is set for, or that was shared with them in its options. IBANs are the exception: only those who can change an account get to see them.
+- Every signed-in Home Assistant user can read the contacts of all accounts. Administrators can change all of them, everyone else only those of the account that their person is set for, or that was shared with them in its options. IBANs are the exception: only those who can change an account get to see them, and only those who can change both accounts can copy them from one to the other.
 - The last 30 merged and deleted contacts are kept in `.storage` for undoing.
 - Google doesn't say when a photo was set. For people in several accounts, Home Assistant therefore notes when it first saw each photo. Which of two photos is newer is only known for changes made after that.
 - Contacts are never written to state attributes, so they don't end up in the history.

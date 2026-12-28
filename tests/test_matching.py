@@ -283,7 +283,9 @@ def test_only_identical_contacts_are_one_entry():
     b |= {"given_name": "Steffi", "name": "Steffi Muster"}
     assert joined()
     # What is personal doesn't count.
-    a |= {"note": "x", "labels": ["y"], "relations": [{"value": "z", "type": ""}]}
+    a |= {"note": "x", "labels": ["y"]}
+    # Somebody only one account knows
+    a["relations"] = [{"value": "z", "type": ""}]
     assert joined()
     b["aliases"] = ["Tiffy"]
     assert not joined()
@@ -318,3 +320,52 @@ def test_only_identical_contacts_are_one_entry():
     b["photo_id"] = "one"
     assert account_differences([a, b], {"a", "b"}, set()) == []
     assert joined()
+
+
+def test_relationships_between_people_in_both_accounts():
+    def both(number, name, there=None):
+        one = contact(number, name, source={"entry_id": "a"})
+        phone = [f"0171 1234{number:03}"]
+        one = contact(number, name, phone, source={"entry_id": "a"})
+        two = contact(number + 100, there or name, phone, source={"entry_id": "b"})
+        return one, two
+
+    steffi, stephanie = both(1, "Steffi Muster", "Stephanie Muster")
+    max_a, max_b = both(2, "Max Muster")
+    only = contact(3, "Nina Nur", source={"entry_id": "a"})
+    people = [steffi, stephanie, max_a, max_b, only]
+    max_a["relations"] = [
+        {"value": "Steffi Muster", "type": "spouse"},
+        {"value": "Nina Nur", "type": "friend"},
+        {"value": "Somebody", "type": "friend"},
+    ]
+
+    def missing():
+        return {
+            side["contact_id"]: side["missing"].get("relations")
+            for found in account_differences(people, {"a", "b"}, set())
+            for side in found["sides"]
+            if side["missing"]
+        }
+
+    # With the name that the other account uses
+    assert missing() == {max_b["id"]: [{"value": "Stephanie Muster", "type": "spouse"}]}
+    assert same_people(people, set(), only_identical=True) == []
+    max_b["relations"] = [{"value": "Stephanie Muster", "type": "spouse"}]
+    assert missing() == {}
+    assert len(same_people(people, set(), only_identical=True)) == 1
+    # Which of the two is it?
+    max_b["relations"] = []
+    people.append(contact(4, "Steffi Muster", source={"entry_id": "a"}))
+    assert missing() == {}
+
+
+def test_ibans_are_compared():
+    a = contact(1, "Erika Muster", source={"entry_id": "a"}, ibans=["DE1"])
+    b = contact(2, "Erika Muster", source={"entry_id": "b"}, ibans=[])
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert [s["missing"] for s in found["sides"]] == [{}, {"ibans": ["DE1"]}]
+    # Hidden ones neither count nor show.
+    for hidden in (a | {"ibans": None}, b), (a, b | {"ibans": None}):
+        assert account_differences(list(hidden), {"a", "b"}, set()) == []
+        assert len(same_people(list(hidden), set(), only_identical=True)) == 1

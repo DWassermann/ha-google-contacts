@@ -356,9 +356,13 @@ async def ws_suggestions(
     own = {e.entry_id for e in entries}
     lists = {e.entry_id: e.runtime_data.async_contacts() for e in entries}
     photos = hass.data[DATA_PHOTOS]
+    # IBANs are compared only between accounts that this user may change. None: hidden.
     everything = [
-        c | {"photo_time": photos.time(c), "photo_id": photos.photo_id(c)}
-        for c in async_all_contacts(hass)
+        c
+        | {"photo_time": photos.time(c), "photo_id": photos.photo_id(c)}
+        | ({} if e.entry_id in own else {"ibans": None})
+        for e in _entries(hass)
+        for c in e.runtime_data.async_contacts()
     ]
     dismissed = set(journal.dismissed)
 
