@@ -844,3 +844,109 @@ def test_relationship_without_the_second_first_name(page):
     page.locator("[data-a=openRel]").click()
     expect(page.locator(".pane h1")).to_have_text("Josephine Frieda Muster")
     expect(page.locator("[data-a=openRel]")).to_contain_text("Jacomo Muster")
+
+
+def test_address_suggestions_in_the_town_fields(page):
+    page.evaluate(FAMILY)
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    city = page.locator("[data-p=city]")
+    city.fill("sta")
+    hint = page.locator(".town .hint")
+    # A town that somebody else lives in, and the whole address from the online search
+    expect(hint).to_have_text(["98765 Stadt", "Neuer Ring 711111 Anderswo"])
+    assert last(page, "address_search")["query"] == "Alter Weg 1, 12345 sta"
+    hint.first.click()
+    expect(city).to_have_value("Stadt")
+    expect(page.locator("[data-p=postal_code]")).to_have_value("98765")
+    # The street stays.
+    expect(page.locator("[data-p=street]")).to_have_value("Alter Weg 1")
+    page.locator("[data-p=postal_code]").fill("5432")
+    expect(hint.first).to_have_text("54321 Dorf")
+
+
+def test_address_suggestions_while_synchronizing(page):
+    page.evaluate(SYNC, {})
+    page.evaluate(
+        """() => {
+      window.contacts.push(contact(9, "a", "Nina", "Muster", { addresses: [{ value: "Neuer Ring 5, 98765 Stadt", type: "home", street: "Neuer Ring 5", postal_code: "98765", city: "Stadt" }] }));
+      window.online = []; push();
+    }"""
+    )
+    page.locator(".det").nth(2).locator("[data-a=redo]").click()
+    page.locator("[data-p=street]").fill("neuer")
+    page.locator(".st .hint").filter(has_text="Nina Muster").click()
+    expect(page.locator("[data-p=city]")).to_have_value("Stadt")
+    page.locator("[data-a=copy]").click()
+    expect(page.locator(".toast")).to_have_text("Saved")
+    for call in saves(page).values():
+        assert call["changes"]["addresses"][0]["street"] == "Neuer Ring 5"
+
+
+CROP = """async () => {
+  const P = document.querySelector("google-contacts-sync-panel"), c = new OffscreenCanvas(600, 600), g = c.getContext("2d");
+  // Every place has its own colour, to see where the picture is.
+  for (let i = 0; i < 60; i++) for (let j = 0; j < 60; j++) { g.fillStyle = `rgb(${i * 4},${j * 4},0)`; g.fillRect(i * 10, j * 10, 10, 10); }
+  P._cropDialog(await createImageBitmap(c));
+}"""
+
+
+def middle(page):
+    return page.evaluate(
+        """() => [...document.querySelector("google-contacts-sync-panel").shadowRoot.querySelector(".crop canvas").getContext("2d").getImageData(360, 360, 1, 1).data].slice(0, 2)"""
+    )
+
+
+@pytest.mark.parametrize("lost", [False, True])
+def test_move_a_photo_after_zooming(browser, page, lost):
+    page.evaluate(CROP)
+    box = page.locator(".crop").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    touch = page.context.new_cdp_session(page)
+
+    def send(kind, *points):
+        touch.send(
+            "Input.dispatchTouchEvent",
+            {
+                "type": kind,
+                "touchPoints": [{"x": a, "y": b, "id": i} for i, a, b in points],
+            },
+        )
+
+    if lost:
+        # Phones don't always say that a finger was lifted.
+        page.evaluate(
+            """() => { window.addEventListener("touchend", (e) => e.stopImmediatePropagation(), { capture: true }); const b = document.querySelector("google-contacts-sync-panel").shadowRoot.querySelector(".crop"); b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 50, clientY: 50 })); }"""
+        )
+    send("touchStart", (0, x - 30, y))
+    send("touchStart", (0, x - 30, y), (1, x + 30, y))
+    for d in (50, 70, 90):
+        send("touchMove", (0, x - d, y), (1, x + d, y))
+    send("touchEnd", (1, x + 90, y))
+    send("touchEnd")
+    zoomed = middle(page)
+    assert float(page.locator(".crop + input").input_value()) > 2
+    send("touchStart", (2, x, y))
+    for d in (20, 40, 60):
+        send("touchMove", (2, x + d, y + d))
+    send("touchEnd")
+    moved = middle(page)
+    # Dragged to the lower right, so what was at the upper left is in the middle now
+    assert moved[0] < zoomed[0] - 8
+    assert moved[1] < zoomed[1] - 8
+
+
+def test_move_a_photo_with_the_mouse(page):
+    page.evaluate(CROP)
+    page.locator(".crop + input").fill("3")
+    before = middle(page)
+    box = page.locator(".crop").bounding_box()
+    page.mouse.move(box["x"] + 100, box["y"] + 100)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 160, box["y"] + 100, steps=4)
+    page.mouse.up()
+    after = middle(page)
+    assert after[0] < before[0] - 8
+    assert after[1] == before[1]
+    page.mouse.move(box["x"] + 100, box["y"] + 200)
+    assert middle(page) == after

@@ -47,7 +47,7 @@
         if (sides[0].entry_id === sides[1].entry_id) window.dups = [{ entry_id: "a", ids: message.ids, score: 2, reasons: ["chosen"] }]; else window.pairs = [{ score: 2, reasons: ["chosen"], differs: {}, ignore: "x", sides }];
       }
       if (command === "merge_preview") return { contact: window.contacts.find((c) => c.id === message.ids[0]), photos: [], seen: {} };
-      if (command === "address_search") return window.online;
+      if (command === "address_search") return window.online || [];
       if (command === "address_complete") return window.completed;
       if (command === "address_apply") return { done: new Set(message.items.map((i) => i.contact_id)).size, skipped: 0 };
       if (command === "save") {
