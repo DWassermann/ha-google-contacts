@@ -11,6 +11,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - A **Contacts** page in the sidebar: search, call, text, open a WhatsApp chat, email, open the address in Google Maps, add, edit and delete
 - **Relationships** such as spouse, child or father, saved in Google. The other side, and brothers and sisters, are worked out from them. When you add a relative whose address differs, you can use one address for both
 - **Nicknames and other names**, as many as you like. Search, relationships and the comparison of accounts know all of them
+- **PayPal**: label an email address as PayPal, or add a PayPal.Me link, and pay the person from their page. A PayPal.Me link opens the person directly. PayPal has no such link for email addresses, so the address is copied for you to paste
 - **Social profiles and links**
 - **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
 - **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one

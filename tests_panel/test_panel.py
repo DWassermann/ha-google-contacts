@@ -314,3 +314,50 @@ def test_different_contacts_are_two_entries(page):
     }
     # Now they are the same, so they become one entry.
     expect(page.locator(".rows .row")).to_have_count(1)
+
+
+def test_paypal(page):
+    page.evaluate(
+        """() => {
+      window.contacts = [
+        contact(1, "a", "Anna", "Mail", { emails: [{ value: "pay@example.com", type: "PayPal" }, { value: "anna@example.com", type: "home" }] }),
+        contact(2, "a", "Ben", "Link", { emails: [{ value: "ben@example.com", type: "paypal" }], links: [{ value: "paypal.me/BenLink", type: "" }] }),
+        contact(3, "a", "Carl", "Fake", { links: [{ value: "https://paypal.me.example.com/x", type: "" }] }),
+      ];
+      window.copied = []; document.execCommand = () => window.copied.push(document.activeElement.value) > 0;
+      push();
+    }"""
+    )
+    row(page, "Anna").click()
+    button = page.locator(".acts [data-a=paypal]")
+    assert button.get_attribute("href").startswith("https://www.paypal.com/")
+    # The PayPal address is not the one for writing to.
+    expect(page.locator(".acts a[href='mailto:anna@example.com']")).to_have_count(1)
+    button.evaluate("(e) => e.addEventListener('click', (x) => x.preventDefault())")
+    button.click()
+    expect(page.locator(".toast")).to_contain_text("pay@example.com copied")
+    assert page.evaluate("window.copied") == ["pay@example.com"]
+    # With https, there is a real clipboard. If nothing works, the address is shown.
+    page.evaluate(
+        """() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.copied.push("new " + t); } } }); }"""
+    )
+    button.click()
+    page.wait_for_timeout(100)
+    assert page.evaluate("window.copied.at(-1)") == "new pay@example.com"
+    page.evaluate(
+        "() => { delete navigator.clipboard; document.execCommand = () => false; }"
+    )
+    button.click()
+    expect(page.locator(".toast")).to_contain_text("Enter pay@example.com")
+
+    page.evaluate(
+        "() => document.querySelector('google-contacts-sync-panel')._go({ n: 'contact', k: 'a/people/c2' })"
+    )
+    link = page.locator(".acts a[href='https://www.paypal.com/paypalme/BenLink']")
+    expect(link).to_have_count(1)
+    # Something that only looks like PayPal gets no button.
+    page.evaluate(
+        "() => document.querySelector('google-contacts-sync-panel')._go({ n: 'contact', k: 'a/people/c3' })"
+    )
+    expect(page.locator(".pane h1")).to_have_text("Carl Fake")
+    expect(page.locator(".acts a[href*=paypal]")).to_have_count(0)
