@@ -113,6 +113,9 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
         for key, field in (("given_name", "givenName"), ("family_name", "familyName")):
             if key in changes:
                 name.pop(field, None)
+                if key == "given_name":
+                    # It is part of what is shown and entered as the first name.
+                    name.pop("middleName", None)
                 if changes[key]:
                     name[field] = changes[key]
         body["names"] = [name] if name else []

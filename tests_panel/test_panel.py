@@ -830,3 +830,17 @@ def test_known_relationships_while_editing(page):
     assert last(page, "save")["changes"] == {
         "relations": [{"value": "Anton Muster", "type": "sibling"}]
     }
+
+
+def test_relationship_without_the_second_first_name(page):
+    page.evaluate(
+        """() => {
+      window.contacts = [contact(1, "a", "Jacomo", "Muster", { relations: [{ value: "Josephine Muster", type: "sibling" }, { value: "Nina", type: "colleague" }] }), contact(2, "a", "Josephine Frieda", "Muster")];
+      push();
+    }"""
+    )
+    row(page, "Jacomo").click()
+    expect(page.locator(".pane")).to_contain_text("Colleague")
+    page.locator("[data-a=openRel]").click()
+    expect(page.locator(".pane h1")).to_have_text("Josephine Frieda Muster")
+    expect(page.locator("[data-a=openRel]")).to_contain_text("Jacomo Muster")

@@ -148,3 +148,9 @@ async def test_add_missing_sides_and_undo(ws, google, family, monkeypatch):  # n
     [found] = (await ws("suggestions"))["relations"]
     await ws("address_ignore", keys=[i["key"] for i in found["items"]])
     assert (await ws("suggestions"))["relations"] == []
+
+
+async def test_colleagues(ws, google, family):  # noqa: F811
+    simon, anita, *_ = family
+    await save(ws, simon, ("Anita Muster", "colleague"))
+    assert relations(google, anita) == [("Simon Muster", "colleague")]

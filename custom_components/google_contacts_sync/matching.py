@@ -59,6 +59,15 @@ def _full_names(contact: dict[str, Any]) -> set[frozenset[str]]:
     return {name for name in names if len(name) > 1}
 
 
+def _short_names(contact: dict[str, Any]) -> set[frozenset[str]]:
+    """Return the name without second first names, such as "John Doe" for John Paul Doe."""
+    given = contact["given_name"].split()
+    if len(given) < 2 or not contact["family_name"]:
+        return set()
+    name = name_words(f"{given[0]} {contact['family_name']}")
+    return {name} if len(name) > 1 else set()
+
+
 def _different_birthdays(one: dict[str, Any], two: dict[str, Any]) -> bool:
     if not one["birthday"] or not two["birthday"]:
         return False
@@ -84,7 +93,11 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
 
     first, second = _person_words(one), _person_words(two)
     shared = "phone" in reasons or "email" in reasons
-    full = bool(_full_names(one) & _full_names(two))
+    names, others = _full_names(one), _full_names(two)
+    # One of them may lack the second first name, but two different ones don't match.
+    full = bool(
+        names & others or names & _short_names(two) or _short_names(one) & others
+    )
     if full or (first and first == second):
         reasons.insert(0, "name")
         if shared or (full and "birthday" in reasons):
@@ -92,6 +105,9 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
         # The same full name alone is a good hint, the same first name alone is none.
         return (LIKELY, reasons) if full else (0, [])
     if not shared:
+        # Born on the same day, and the names are the same but for a typo
+        if "birthday" in reasons and _nearly_same(first, second):
+            return LIKELY, ["similar_name", *reasons]
         return 0, []
     if not first or not second:
         return LIKELY, reasons
@@ -110,12 +126,14 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
     if first < second or second < first:
         return LIKELY, ["similar_name", *reasons]
     # Families share numbers, so different names need to be the same but for a typo.
-    if (
-        SequenceMatcher(None, " ".join(sorted(first)), " ".join(sorted(second))).ratio()
-        >= 0.88
-    ):
+    if _nearly_same(first, second):
         return LIKELY, ["similar_name", *reasons]
     return 0, []
+
+
+def _nearly_same(one: frozenset[str], two: frozenset[str]) -> bool:
+    names = (" ".join(sorted(words)) for words in (one, two))
+    return SequenceMatcher(None, *names).ratio() >= 0.88
 
 
 def _judge(
@@ -153,7 +171,9 @@ def _candidates(
                 buckets["phone", digits[-7:]].add(i)
         for email in contact["emails"]:
             buckets["email", email["value"].casefold()].add(i)
-        for name in _full_names(contact):
+        if contact["birthday"]:
+            buckets["birthday", contact["birthday"][-5:]].add(i)
+        for name in _full_names(contact) | _short_names(contact):
             buckets["name", name].add(i)
     index = {c["id"]: i for i, c in enumerate(contacts)} if linked else {}
     chosen = [[index.get(i) for i in key.split("|")] for key in linked]
@@ -280,10 +300,16 @@ class Relations:
         self._names: defaultdict[tuple[str, frozenset[str]], dict[str, Any]] = (
             defaultdict(dict)
         )
+        # Without second first names, for when nobody has exactly that name
+        self._short: defaultdict[tuple[str, frozenset[str]], dict[str, Any]] = (
+            defaultdict(dict)
+        )
         for contact in contacts:
             entry_id = contact["source"]["entry_id"]
             for name in {name_words(contact["name"]), *_full_names(contact)}:
                 self._names[entry_id, name][contact["id"]] = contact
+            for name in _short_names(contact):
+                self._short[entry_id, name][contact["id"]] = contact
         self._twins = {
             (a["id"], b["source"]["entry_id"]): b
             for one, two in pairs
@@ -292,7 +318,8 @@ class Relations:
 
     def find(self, contact: dict[str, Any], name: str) -> dict[str, Any] | None:
         """Return who has that name in the contact's account, if it is only one."""
-        found = self._names.get((contact["source"]["entry_id"], name_words(name)), {})
+        key = contact["source"]["entry_id"], name_words(name)
+        found = self._names.get(key) or self._short.get(key, {})
         return next(iter(found.values())) if len(found) == 1 else None
 
     def missing(

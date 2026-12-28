@@ -475,3 +475,12 @@ async def test_backup_before_overwriting(hass, ws, google):
     assert (undo["action"], undo["names"]) == ("sync", ["Stephanie Muster"])
     await ws("undo", backup_id=undo["id"])
     assert await names(hass) == ["Stephanie Muster"]
+
+
+async def test_first_name_replaces_the_second_one_too(ws, google):
+    contact_id = google.add("Erika Muster")
+    google.people[contact_id]["names"][0]["middleName"] = "Maria"
+    google.touch(google.people[contact_id])
+    await ws("save", contact_id=contact_id, changes={"given_name": "Erika"})
+    name = google.people[contact_id]["names"][0]
+    assert (name["givenName"], name.get("middleName")) == ("Erika", None)
