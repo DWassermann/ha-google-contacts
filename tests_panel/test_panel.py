@@ -361,3 +361,26 @@ def test_paypal(page):
     )
     expect(page.locator(".pane h1")).to_have_text("Carl Fake")
     expect(page.locator(".acts a[href*=paypal]")).to_have_count(0)
+
+
+def test_iban(page):
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    page.locator("[data-a=addVal][data-f=ibans]").click()
+    field = page.locator("[data-v=ibans] input")
+    # One wrong digit
+    field.fill("DE89 3704 0044 0532 0130 01")
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".toast")).to_contain_text("Please check this IBAN")
+    assert last(page, "save") is None
+    field.fill("de89 3704 0044 0532 0130 00")
+    page.locator("[data-a=save]").click()
+    shown = page.locator("[data-a=copyIban]")
+    expect(shown).to_contain_text("DE89 3704 0044 0532 0130 00")
+    assert last(page, "save")["changes"] == {"ibans": ["DE89370400440532013000"]}
+    page.evaluate(
+        "() => { window.copied = []; document.execCommand = () => window.copied.push(document.activeElement.value) > 0; }"
+    )
+    shown.click()
+    expect(page.locator(".toast")).to_have_text("IBAN copied")
+    assert page.evaluate("window.copied") == ["DE89370400440532013000"]

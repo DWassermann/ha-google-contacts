@@ -6,6 +6,7 @@ from custom_components.google_contacts_sync.changes import (
     merged,
     restored,
 )
+from custom_components.google_contacts_sync.contact import parse
 
 from .conftest import person
 
@@ -119,3 +120,28 @@ def test_aliases():
         "nicknames": [{"value": "Rike"}, {"value": "Eri", "type": "DEFAULT"}]
     }
     assert edited(one, {"aliases": []}) == {"nicknames": []}
+
+
+IBAN = "DE89370400440532013000"
+
+
+def test_ibans():
+    one = person(
+        1,
+        "Erika Muster",
+        userDefined=[
+            {"key": "Size", "value": "42"},
+            {"key": "Iban Beispielbank", "value": "de89 3704 0044 0532 0130 00"},
+        ],
+    )
+    assert parse(one)["ibans"] == [IBAN]
+    # Other custom fields stay, and so does the name somebody gave the field.
+    second = "AT611904300234573201"
+    assert edited(one, {"ibans": [IBAN, second]})["userDefined"] == [
+        *one["userDefined"],
+        {"key": "IBAN", "value": "AT61 1904 3002 3457 3201"},
+    ]
+    assert edited(one, {"ibans": []})["userDefined"] == one["userDefined"][:1]
+    # Merging loses none of them.
+    two = person(2, "Erika Muster", userDefined=[{"key": "IBAN", "value": second}])
+    assert len(merged([one, two], None)["userDefined"]) == 3

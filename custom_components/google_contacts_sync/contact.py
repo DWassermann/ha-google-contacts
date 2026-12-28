@@ -155,6 +155,16 @@ def previous_ids(person: dict[str, Any]) -> list[str]:
     return person.get("metadata", {}).get("previousResourceNames", [])
 
 
+def is_iban(field: dict[str, Any]) -> bool:
+    """Return whether a custom field holds an IBAN. Google has no field of its own for it."""
+    return "iban" in field.get("key", "").casefold() and bool(field.get("value"))
+
+
+def compact(iban: str) -> str:
+    """Return an IBAN without spaces."""
+    return "".join(iban.split()).upper()
+
+
 def parse(person: dict[str, Any]) -> dict[str, Any]:
     """Return the contact."""
     name = next(iter(_own(person, "names")), {})
@@ -202,6 +212,10 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
             if v.get("formattedValue")
         ],
         "birthday": _birthday(person),
+        # Only for people who may change the contact: see without_ibans.
+        "ibans": [
+            compact(v["value"]) for v in _own(person, "userDefined") if is_iban(v)
+        ],
         "note": next((v.get("value", "") for v in _own(person, "biographies")), ""),
         "photo": photo,
         "own_photo": own_photo,
@@ -211,3 +225,8 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
             if m.get("contactGroupMembership", {}).get("contactGroupResourceName")
         ],
     }
+
+
+def without_ibans(contact: dict[str, Any]) -> dict[str, Any]:
+    """Return the contact as everyone may see it."""
+    return contact | {"ibans": []}

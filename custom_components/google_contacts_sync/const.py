@@ -21,4 +21,4 @@ SIGNAL_CHANGED = f"{DOMAIN}_changed"
 UPDATE_INTERVAL = timedelta(minutes=5)
 STORAGE_VERSION = 1
 # Raise this when contact.parse returns something new, so that everything is read again.
-CONTACT_FORMAT = 7
+CONTACT_FORMAT = 8

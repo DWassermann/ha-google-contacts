@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
 from .api import WRITABLE_FIELDS
-from .contact import parse, parse_address
+from .contact import compact, is_iban, parse, parse_address
 from .matching import phone_digits, same_phone
 
 # A contact holds only one of each of these.
@@ -137,6 +138,17 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
             before.get(alias, {"value": alias})
             for alias in dict.fromkeys(a.strip() for a in changes["aliases"])
             if alias
+        ]
+    if "ibans" in changes:
+        fields = old.get("userDefined", [])
+        before = {compact(f["value"]): f for f in fields if is_iban(f)}
+        body["userDefined"] = [f for f in fields if not is_iban(f)] + [
+            before.get(iban)
+            or {
+                "key": "IBAN",
+                "value": " ".join(re.findall(".{1,4}", iban)),
+            }
+            for iban in dict.fromkeys(compact(i) for i in changes["ibans"])
         ]
     if "note" in changes:
         body["biographies"] = (
