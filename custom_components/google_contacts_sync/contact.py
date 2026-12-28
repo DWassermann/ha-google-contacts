@@ -59,7 +59,14 @@ _GERMAN_STREET = re.compile(
 )
 
 
-def _address(value: dict[str, Any]) -> dict[str, Any]:
+def compose(address: dict[str, str]) -> str:
+    """Return an address as one line."""
+    town = f"{address['postal_code']} {address['city']}".strip()
+    parts = (address["street"], address["extended"], town, address["country"])
+    return ", ".join(p for p in parts if p)
+
+
+def parse_address(value: dict[str, Any]) -> dict[str, Any]:
     """Return an address as one line and in parts, which are worked out if Google has none."""
     lines = [p.strip() for p in value["formattedValue"].splitlines() if p.strip()]
     country = value.get("country") or value.get("countryCode") or ""
@@ -89,14 +96,29 @@ def _address(value: dict[str, Any]) -> dict[str, Any]:
         country.casefold() in _GERMAN_SPEAKING or _GERMAN_STREET.search(match[2])
     ):
         street = f"{match[2]} {match[1]}"
-    return {
-        "value": ", ".join(lines),
-        "type": value.get("type", ""),
+    parts = {
         "street": street,
         "extended": value.get("extendedAddress", ""),
         "postal_code": postal_code,
         "city": city,
         "country": country,
+    }
+    # Google puts the town before the postcode if it doesn't know the country.
+    german = country.casefold() in _GERMAN_SPEAKING or (
+        not country and re.fullmatch(r"\d{5}", postal_code)
+    )
+    complete = not (value.keys() & {"poBox", "region"})
+    in_parts = value.keys() & {"streetAddress", "postalCode", "city"}
+    return {
+        "value": compose(parts)
+        if german and complete and in_parts
+        else ", ".join(lines),
+        "type": value.get("type", ""),
+        **parts,
+        # The parts above are not what Google has.
+        "loose": street != value.get("streetAddress", "")
+        or postal_code != value.get("postalCode", "")
+        or city != value.get("city", ""),
     }
 
 
@@ -133,6 +155,16 @@ def previous_ids(person: dict[str, Any]) -> list[str]:
     return person.get("metadata", {}).get("previousResourceNames", [])
 
 
+def is_iban(field: dict[str, Any]) -> bool:
+    """Return whether a custom field holds an IBAN. Google has no field of its own for it."""
+    return "iban" in field.get("key", "").casefold() and bool(field.get("value"))
+
+
+def compact(iban: str) -> str:
+    """Return an IBAN without spaces."""
+    return "".join(iban.split()).upper()
+
+
 def parse(person: dict[str, Any]) -> dict[str, Any]:
     """Return the contact."""
     name = next(iter(_own(person, "names")), {})
@@ -155,7 +187,11 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
         or organization.get("name")
         or (emails[0]["value"] if emails else "")
         or (phones[0]["value"] if phones else ""),
-        "given_name": name.get("givenName", ""),
+        # Google keeps a second first name apart. Here it belongs to the first name, so
+        # that it can be seen, compared and changed.
+        "given_name": " ".join(
+            name[k] for k in ("givenName", "middleName") if name.get(k)
+        ),
         "family_name": name.get("familyName", ""),
         "nickname": next((v.get("value", "") for v in _own(person, "nicknames")), ""),
         "aliases": [v["value"] for v in _own(person, "nicknames") if v.get("value")],
@@ -175,9 +211,15 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
             if v.get("person")
         ],
         "addresses": [
-            _address(v) for v in _own(person, "addresses") if v.get("formattedValue")
+            parse_address(v)
+            for v in _own(person, "addresses")
+            if v.get("formattedValue")
         ],
         "birthday": _birthday(person),
+        # Only for people who may change the contact: see without_ibans.
+        "ibans": [
+            compact(v["value"]) for v in _own(person, "userDefined") if is_iban(v)
+        ],
         "note": next((v.get("value", "") for v in _own(person, "biographies")), ""),
         "photo": photo,
         "own_photo": own_photo,
@@ -187,3 +229,8 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
             if m.get("contactGroupMembership", {}).get("contactGroupResourceName")
         ],
     }
+
+
+def without_ibans(contact: dict[str, Any]) -> dict[str, Any]:
+    """Return the contact as everyone may see it."""
+    return contact | {"ibans": []}

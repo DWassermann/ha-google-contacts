@@ -20,11 +20,22 @@ from homeassistant.helpers.dispatcher import (
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from . import phones, relations
+from .addresses import DATA_SEARCH, ignore_key, proposals
 from .api import ApiError
-from .const import CONF_GEOCODE, CONF_PERSON, DOMAIN, SIGNAL_CHANGED
+from .const import (
+    CONF_ADDRESS_SEARCH,
+    CONF_EDITORS,
+    CONF_GEOCODE,
+    CONF_PERSON,
+    DOMAIN,
+    SIGNAL_CHANGED,
+)
+from .contact import without_ibans
 from .coordinator import ContactsConfigEntry
 from .geocode import DATA_GEOCODER, SIGNAL_GEOCODED
 from .matching import account_differences, duplicates, photo_suggestions, same_people
+from .page import DATA_PAGE
 from .photos import DATA_PHOTOS
 from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
@@ -61,6 +72,9 @@ CHANGES = vol.Schema(
         vol.Optional("family_name"): _TEXT,
         vol.Optional("nickname"): _TEXT,
         vol.Optional("aliases"): vol.All([_TEXT], vol.Length(max=20)),
+        vol.Optional("ibans"): vol.All(
+            [vol.Match(r"^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$")], vol.Length(max=10)
+        ),
         vol.Optional("company"): _TEXT,
         vol.Optional("job_title"): _TEXT,
         vol.Optional("emails"): _VALUES,
@@ -83,8 +97,12 @@ def _entries(hass: HomeAssistant) -> list[ContactsConfigEntry]:
 
 @callback
 def async_all_contacts(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Return the contacts of every loaded account."""
-    return [c for e in _entries(hass) for c in e.runtime_data.async_contacts()]
+    """Return the contacts of every loaded account, as everyone may see them."""
+    return [
+        without_ibans(c)
+        for e in _entries(hass)
+        for c in e.runtime_data.async_contacts()
+    ]
 
 
 @callback
@@ -93,11 +111,15 @@ def _can_edit(
     connection: websocket_api.ActiveConnection,
     entry: ContactsConfigEntry,
 ) -> bool:
-    """Administrators may change every account, everyone else only their own."""
+    """Administrators may change every account, everyone else theirs and shared ones."""
     if connection.user.is_admin:
         return True
-    person = hass.states.get(entry.options.get(CONF_PERSON) or "")
-    return bool(person and person.attributes.get("user_id") == connection.user.id)
+    allowed = [entry.options.get(CONF_PERSON), *entry.options.get(CONF_EDITORS, [])]
+    return any(
+        person.attributes.get("user_id") == connection.user.id
+        for entity_id in allowed
+        if entity_id and (person := hass.states.get(entity_id))
+    )
 
 
 @callback
@@ -113,8 +135,13 @@ def async_register(hass: HomeAssistant) -> None:
         ws_merge_preview,
         ws_merge,
         ws_dismiss,
+        ws_link,
         ws_ignore,
         ws_undo,
+        ws_address_search,
+        ws_address_complete,
+        ws_address_apply,
+        ws_address_ignore,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -152,8 +179,14 @@ def ws_subscribe(
     def send() -> None:
         nonlocal last
         event = {
+            # A page that was open during an update is an old one, and loads itself again.
+            "version": hass.data[DATA_PAGE].version,
             "photos": hass.data[DATA_PHOTOS].revision,
-            "contacts": async_all_contacts(hass),
+            "contacts": [
+                c if _can_edit(hass, connection, e) else without_ibans(c)
+                for e in _entries(hass)
+                for c in e.runtime_data.async_contacts()
+            ],
             "accounts": [
                 {
                     "entry_id": e.entry_id,
@@ -161,6 +194,7 @@ def ws_subscribe(
                     "person": e.options.get(CONF_PERSON),
                     "country": hass.config.country,
                     "can_edit": _can_edit(hass, connection, e),
+                    "address_search": bool(e.options.get(CONF_ADDRESS_SEARCH)),
                 }
                 for e in _entries(hass)
             ],
@@ -256,17 +290,27 @@ def _writes(
     {
         vol.Required("type"): f"{DOMAIN}/save",
         vol.Optional("contact_id"): str,
+        # Overwrites something, so keep what was there for undoing it.
+        vol.Optional("backup"): bool,
         vol.Optional("seen"): str,
         vol.Required("changes"): CHANGES,
     }
 )
 async def ws_save(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> Any:
     """Create or change a contact."""
-    return {
-        "contact_id": await writer.async_save(
-            msg.get("contact_id"), msg.get("seen"), msg["changes"]
-        )
-    }
+    before = writer.entry.runtime_data.data.get(msg.get("contact_id"))
+    contact_id = await writer.async_save(
+        msg.get("contact_id"),
+        msg.get("seen"),
+        msg["changes"],
+        backup=msg.get("backup", False),
+    )
+    failed = []
+    if msg["changes"].keys() & {"relations", "given_name", "family_name"}:
+        if before:
+            before = before | {"source": {"entry_id": writer.entry.entry_id}}
+        failed = await writer.async_mirror(contact_id, before)
+    return {"contact_id": contact_id, "failed": failed}
 
 
 @_writes({vol.Required("type"): f"{DOMAIN}/delete", vol.Required("contact_id"): str})
@@ -313,25 +357,73 @@ async def ws_suggestions(
     msg: dict[str, Any],
 ) -> None:
     """Return duplicates, photos from other accounts, and what can be undone."""
+    await hass.data[DATA_PAGE].async_refresh()
     entries = [e for e in _entries(hass) if _can_edit(hass, connection, e)]
     journal = hass.data[DATA_JOURNAL]
     own = {e.entry_id for e in entries}
     lists = {e.entry_id: e.runtime_data.async_contacts() for e in entries}
     photos = hass.data[DATA_PHOTOS]
-    everything = [c | {"photo_time": photos.time(c)} for c in async_all_contacts(hass)]
-    dismissed = set(journal.dismissed)
+    # IBANs are compared only between accounts that this user may change. None: hidden.
+    everything = [
+        c
+        | {"photo_time": photos.time(c), "photo_id": photos.photo_id(c)}
+        | ({} if e.entry_id in own else {"ibans": None})
+        for e in _entries(hass)
+        for c in e.runtime_data.async_contacts()
+    ]
+    dismissed, linked = set(journal.dismissed), set(journal.linked)
 
     def find() -> dict[str, Any]:
         return {
             "duplicates": [
                 group | {"entry_id": entry_id}
                 for entry_id, contacts in lists.items()
-                for group in duplicates(contacts, dismissed)
+                for group in duplicates(contacts, dismissed, linked)
             ],
-            "same": same_people(everything, dismissed),
-            "accounts": account_differences(everything, own, dismissed),
+            "same": same_people(everything, dismissed, linked=linked),
+            # Only these are one entry in the list.
+            "identical": same_people(
+                everything, dismissed, only_identical=True, linked=linked
+            ),
+            "accounts": account_differences(everything, own, dismissed, linked),
             "photos": [
-                s for s in photo_suggestions(everything) if s["entry_id"] in own
+                s for s in photo_suggestions(everything, linked) if s["entry_id"] in own
+            ],
+            "phones": [
+                {"entry_id": entry_id, "items": numbers}
+                for entry_id, contacts in lists.items()
+                if (
+                    numbers := phones.proposals(
+                        contacts, hass.config.country, dismissed
+                    )
+                )
+            ],
+            "relations": [
+                {"entry_id": entry_id, "items": missing}
+                for entry_id, contacts in lists.items()
+                if (missing := relations.proposals(contacts, dismissed))
+            ],
+            "addresses": [
+                {
+                    "entry_id": entry_id,
+                    "items": found[0],
+                    # The postcode or the town is missing. Perhaps it can be found online.
+                    "incomplete": len(found[1]),
+                    "open": [
+                        {
+                            "contact_id": contact["id"],
+                            "original": address["value"],
+                            "key": ignore_key(contact["id"], address["value"]),
+                        }
+                        for contact, address, _ in found[1]
+                    ],
+                }
+                for entry_id, contacts in lists.items()
+                if any(
+                    found := proposals(
+                        contacts, everything, hass.config.country, dismissed
+                    )
+                )
             ],
         }
 
@@ -388,6 +480,22 @@ async def ws_dismiss(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -
 
 @_writes(
     {
+        vol.Required("type"): f"{DOMAIN}/link",
+        vol.Required("ids"): vol.All(_IDS, vol.Length(min=2, max=2), vol.Unique()),
+    }
+)
+async def ws_link(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
+    """Remember that two contacts are the same person."""
+    writer.check_own(msg["ids"])
+    if not set(msg["ids"]) <= {c["id"] for c in async_all_contacts(hass)}:
+        raise HomeAssistantError("Unknown contact")
+    await hass.data[DATA_JOURNAL].async_link(*msg["ids"])
+    # Their photos are compared from now on.
+    async_dispatcher_send(hass, SIGNAL_CHANGED)
+
+
+@_writes(
+    {
         vol.Required("type"): f"{DOMAIN}/ignore",
         vol.Required("key"): vol.All(
             str, vol.Match(r"^keep:[\w/|-]{1,300}:[0-9a-f]{16}$")
@@ -404,3 +512,96 @@ async def ws_ignore(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) ->
 async def ws_undo(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
     """Undo a merge or a deletion."""
     await writer.async_undo(msg["backup_id"])
+
+
+def _batch_item(*parts: str, optional: tuple[str, ...] = ()) -> vol.Schema:
+    return vol.Schema(
+        {vol.Required(key): _TEXT for key in ("contact_id", "seen", "original", *parts)}
+        | {vol.Optional(key): _TEXT for key in optional},
+        extra=vol.REMOVE_EXTRA,
+    )
+
+
+def _online(writer: Writer) -> None:
+    if not writer.entry.options.get(CONF_ADDRESS_SEARCH):
+        raise HomeAssistantError("Searching addresses online is off for this account")
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/address_search",
+        vol.Required("query"): vol.All(str, vol.Length(min=3, max=200)),
+    }
+)
+async def ws_address_search(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Suggest addresses for what was typed so far."""
+    _online(writer)
+    try:
+        return await hass.data[DATA_SEARCH].async_search(
+            msg["query"], writer.entry.entry_id
+        )
+    except (ClientError, TimeoutError, ValueError, LookupError, TypeError) as err:
+        raise HomeAssistantError("The address search did not answer") from err
+
+
+@_writes({vol.Required("type"): f"{DOMAIN}/address_complete"})
+async def ws_address_complete(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Look up missing postcodes and towns, and propose what was found."""
+    _online(writer)
+    dismissed = set(hass.data[DATA_JOURNAL].dismissed)
+    _, incomplete = await hass.async_add_executor_job(
+        proposals,
+        writer.entry.runtime_data.async_contacts(),
+        async_all_contacts(hass),
+        hass.config.country,
+        dismissed,
+    )
+    try:
+        return await hass.data[DATA_SEARCH].async_complete(incomplete)
+    except (ClientError, TimeoutError, ValueError, LookupError, TypeError) as err:
+        raise HomeAssistantError("The address search did not answer") from err
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/address_apply",
+        # Several calls with the same batch are undone together.
+        vol.Required("batch"): vol.Match(r"^[0-9a-f]{32}$"),
+        vol.Required("items"): vol.All(
+            [
+                vol.Any(
+                    _batch_item("phone"),
+                    _batch_item("relation", optional=("was",)),
+                    _batch_item("street", "postal_code", "city"),
+                )
+            ],
+            vol.Length(min=1, max=20),
+        ),
+    }
+)
+async def ws_address_apply(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> dict[str, int]:
+    """Write addresses or numbers the way they were proposed."""
+    return await writer.async_normalize(msg["batch"], msg["items"])
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/address_ignore",
+        vol.Required("keys"): vol.All(
+            [vol.Match(r"^(adr|tel|rel):[\w/-]{1,100}:[0-9a-f]{16}$")],
+            vol.Length(min=1, max=500),
+        ),
+    }
+)
+async def ws_address_ignore(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> None:
+    """Leave addresses as they are."""
+    writer.check_own([key.split(":")[1] for key in msg["keys"]])
+    await hass.data[DATA_JOURNAL].async_leave(msg["keys"])

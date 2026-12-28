@@ -41,11 +41,15 @@
         "description": "Choose the person {account} belongs to. The contacts page then shows their name and picture, and they can edit these contacts without being an administrator.",
         "data": {
           "person": "Person",
-          "geocode": "Look up addresses for maps"
+          "geocode": "Look up addresses for maps",
+          "address_search": "Search addresses online while typing",
+          "editors": "Who else may change these contacts"
         },
         "data_description": {
           "person": "Whose contacts these are.",
-          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent."
+          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent.",
+          "address_search": "Sends what you type into an address field, and addresses without a postcode or town when you ask to complete them, to Photon by komoot, together with your home's rough position (about 10 km). Names are not sent.",
+          "editors": "These people can change, merge and delete the contacts of this account and see its IBANs, without being administrators. Ask the owner first."
         }
       }
     }
@@ -56,11 +60,15 @@
         "title": "Options",
         "data": {
           "person": "Person",
-          "geocode": "Look up addresses for maps"
+          "geocode": "Look up addresses for maps",
+          "address_search": "Search addresses online while typing",
+          "editors": "Who else may change these contacts"
         },
         "data_description": {
           "person": "Whose contacts these are.",
-          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent."
+          "geocode": "Sends each postal address in this account to OpenStreetMap (Nominatim) once to get its position. Names are not sent.",
+          "address_search": "Sends what you type into an address field, and addresses without a postcode or town when you ask to complete them, to Photon by komoot, together with your home's rough position (about 10 km). Names are not sent.",
+          "editors": "These people can change, merge and delete the contacts of this account and see its IBANs, without being administrators. Ask the owner first."
         }
       }
     }
