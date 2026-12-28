@@ -758,3 +758,28 @@ def test_order_of_relationships(page):
     page.locator("[data-a=save]").click()
     expect(page.locator(".pane h1")).to_have_text("Simon Muster")
     assert last(page, "save") is None
+
+
+def test_addresses_that_cannot_be_completed(page):
+    page.evaluate(
+        """() => {
+      window.addresses = [{ entry_id: "a", items: [], incomplete: 1, open: [{ contact_id: "people/c1", original: "Weg 26, Ort", key: "k1" }] }];
+      window.completed = [];
+      document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    page.locator("[data-a=norm]").click()
+    pane = page.locator(".pane")
+    # The page says which one it is, not that everything is fine.
+    expect(pane).to_contain_text("Weg 26, Ort")
+    expect(pane).not_to_contain_text("All addresses are tidy")
+    page.locator("[data-a=normWeb]").click()
+    expect(page.locator(".toast")).to_contain_text("Nothing definite")
+    expect(pane).to_contain_text("Erika Muster")
+    page.locator(".open [data-a=editHere]").click()
+    expect(page.locator("[name=given_name]")).to_have_value("Erika")
+    page.locator("[data-a=close]").click()
+    page.locator("[data-a=openLeave]").click()
+    page.wait_for_timeout(100)
+    assert last(page, "address_ignore")["keys"] == ["k1"]

@@ -22,7 +22,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.loader import async_get_loaded_integration
 
 from . import phones
-from .addresses import DATA_SEARCH, proposals
+from .addresses import DATA_SEARCH, ignore_key, proposals
 from .api import ApiError
 from .const import (
     CONF_ADDRESS_SEARCH,
@@ -396,8 +396,16 @@ async def ws_suggestions(
                 {
                     "entry_id": entry_id,
                     "items": found[0],
-                    # As many could be completed online.
+                    # The postcode or the town is missing. Perhaps it can be found online.
                     "incomplete": len(found[1]),
+                    "open": [
+                        {
+                            "contact_id": contact["id"],
+                            "original": address["value"],
+                            "key": ignore_key(contact["id"], address["value"]),
+                        }
+                        for contact, address, _ in found[1]
+                    ],
                 }
                 for entry_id, contacts in lists.items()
                 if any(
