@@ -11,6 +11,7 @@ from custom_components.google_contacts_sync.addresses import (
     tidy,
 )
 from custom_components.google_contacts_sync.contact import parse, parse_address
+from custom_components.google_contacts_sync.geocode import USER_AGENT
 
 from .conftest import person
 from .test_writer import Google, google, ws  # noqa: F401
@@ -152,7 +153,7 @@ async def test_search(hass, aioclient_mock):
     _, url, _, headers = aioclient_mock.mock_calls[0]
     # Only roughly where this home is
     assert (url.query["lat"], url.query["lon"]) == ("48.0", "10.1")
-    assert "github.com" in headers["User-Agent"]
+    assert headers["User-Agent"] == USER_AGENT
     await search.async_search("musterweg 5 a ort")
     assert aioclient_mock.call_count == 1
 
