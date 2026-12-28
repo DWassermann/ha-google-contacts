@@ -185,3 +185,179 @@ def test_loading_and_errors_are_shown(page):
     expect(page.locator(".toast")).to_contain_text("Google did not accept")
     expect(page.locator(".root")).not_to_have_class("wait")
     expect(page.locator(".pane h1")).to_have_text("Erika Muster")
+
+
+FAMILY = """() => {
+  const home = { value: "Alter Weg 1, 12345 Ort", type: "home", street: "Alter Weg 1", extended: "", postal_code: "12345", city: "Ort", country: "" };
+  const work = { ...home, value: "Amt 9, 12345 Ort", street: "Amt 9", type: "work" };
+  window.contacts = [
+    contact(1, "a", "Erika", "Muster", { addresses: [home], relations: [{ value: "Max Muster", type: "spouse" }, { value: "Oma Muster", type: "mother" }, { value: "Chef Beispiel", type: "manager" }] }),
+    contact(2, "a", "Max", "Muster", { addresses: [work, home] }),
+    contact(3, "a", "Oma", "Muster", { addresses: [{ ...home, value: "Omaweg 3, 54321 Dorf", street: "Omaweg 3", postal_code: "54321", city: "Dorf" }] }),
+    contact(4, "a", "Chef", "Beispiel"),
+    contact(5, "a", "Nina", "Nachbar", { addresses: [{ ...home, value: "Neuer Ring 5, 98765 Stadt", street: "Neuer Ring 5", postal_code: "98765", city: "Stadt" }] }),
+  ];
+  window.online = [{ street: "Neuer Ring 7", postal_code: "11111", city: "Anderswo", country: "Deutschland", abroad: false }];
+  push();
+}"""
+
+
+def test_address_suggestions(page):
+    page.evaluate(FAMILY)
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    street = page.locator("[data-p=street]")
+    street.click()
+    # Nothing is sent for merely looking at the field.
+    page.wait_for_timeout(600)
+    assert last(page, "address_search") is None
+    # While it is empty, the family's addresses are offered.
+    street.fill("")
+    expect(page.locator(".st .hints")).to_contain_text("Omaweg 3")
+    expect(page.locator(".st .hints")).not_to_contain_text("Neuer Ring")
+    street.fill("neuer ri")
+    expect(page.locator(".st .hint").first).to_contain_text("Nina Nachbar")
+    expect(page.locator(".st .hint")).to_have_count(2)
+    expect(page.locator(".st .hints")).to_contain_text("OpenStreetMap")
+    assert last(page, "address_search")["query"] == "neuer ri"
+    page.locator(".st .hint").nth(1).click()
+    expect(street).to_have_value("Neuer Ring 7")
+    expect(page.locator("[data-p=city]")).to_have_value("Anderswo")
+    # One's own country is not added.
+    expect(page.locator("[data-p=country]")).to_have_value("")
+
+
+def test_move_together(page):
+    page.evaluate(FAMILY)
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    page.locator("[data-p=street]").fill("Neuer Ring 5")
+    page.locator(".st .hint").first.click()
+    page.locator("[data-a=save]").click()
+    dialog = page.locator(".dlg")
+    expect(dialog).to_contain_text("Neuer Ring 5, 98765 Stadt")
+    # Family and people with the same address, but not the boss
+    expect(dialog.locator(".pickadr")).to_have_count(2)
+    expect(dialog.locator(".pickadr").nth(0)).to_contain_text("Max Muster")
+    expect(dialog.locator(".pickadr input").nth(0)).to_be_checked()
+    expect(dialog.locator(".pickadr input").nth(1)).not_to_be_checked()
+    page.locator("[data-a=move]").click()
+    expect(dialog).to_have_count(0)
+    saved = last(page, "save")
+    assert saved["contact_id"] == "people/c2"
+    work, home = saved["changes"]["addresses"]
+    assert work == {"value": "Amt 9, 12345 Ort", "type": "work"}
+    assert (home["street"], home["postal_code"], home["type"]) == (
+        "Neuer Ring 5",
+        "98765",
+        "home",
+    )
+    assert home["original"] == "Alter Weg 1, 12345 Ort"
+
+
+def test_tidy_up_addresses(page):
+    page.evaluate(
+        """() => {
+      const item = (n) => ({ contact_id: "people/c" + n, seen: "t", key: "k" + n, original: `Musterstr. ${n}`, text: `Musterstraße ${n}, 12345 Ort`, street: `Musterstraße ${n}`, postal_code: "12345", city: "Ort" });
+      window.contacts = [1, 2, 3, 4, 5, 6, 7].map((n) => contact(n, "a", "Person", "" + n));
+      window.addresses = [{ entry_id: "a", items: [1, 2, 3, 4, 5, 6].map(item), incomplete: 1 }];
+      window.completed = [item(7)];
+      push(); document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    page.locator("[data-a=norm]").click()
+    page.locator("[data-a=normWeb]").click()
+    expect(page.locator(".norm .one")).to_have_count(7)
+    page.locator(".norm .one").nth(1).uncheck()
+    button = page.locator("[data-a=normApply]")
+    expect(button).to_contain_text("6")
+    assert last(page, "address_apply") is None
+    button.click()
+    expect(page.locator(".toast")).to_contain_text("6 contacts changed")
+    calls = page.evaluate(
+        "window.calls.filter((c) => c.type.endsWith('/address_apply'))"
+    )
+    assert [len(c["items"]) for c in calls] == [5, 1]
+    # One batch, so that one undo is enough
+    assert len({c["batch"] for c in calls}) == 1
+    assert "people/c1" not in {i["contact_id"] for c in calls for i in c["items"]}
+
+
+def test_different_contacts_are_two_entries(page):
+    page.evaluate(
+        """() => {
+      const P = document.querySelector("google-contacts-sync-panel"), side = (n, e, missing = {}) => ({ entry_id: e, contact_id: "people/c" + n, missing, newer_photo: false });
+      window.contacts = [contact(1, "a", "Steffi", "Muster"), contact(2, "b", "Stephanie", "Muster")];
+      window.accounts.forEach((a) => { a.can_edit = true; });
+      window.same = [[side(1, "a"), side(2, "b")]];
+      window.pairs = [{ score: 2, reasons: ["name"], ignore: "k", differs: { name: ["Steffi Muster", "Stephanie Muster"] }, sides: [side(1, "a"), side(2, "b", { aliases: ["Tiffy"] })] }];
+      push(); P._suggest();
+    }"""
+    )
+    page.wait_for_timeout(300)
+    expect(page.locator(".rows .row")).to_have_count(2)
+    page.locator("[data-a=tidy]").click()
+    page.locator("[data-a=sync]").click()
+    # Jane's own spelling is the first choice, and leaving both is possible.
+    expect(page.locator("input[type=radio]")).to_have_count(3)
+    expect(page.locator("input[type=radio]").first).to_be_checked()
+    page.evaluate("() => { window.identical = window.same; window.pairs = []; }")
+    page.locator("[data-a=copy]").click()
+    expect(page.locator(".toast")).to_have_text("Saved")
+    saved = last(page, "save")
+    assert (saved["contact_id"], saved["backup"]) == ("people/c2", True)
+    assert saved["changes"] == {
+        "given_name": "Steffi",
+        "family_name": "Muster",
+        "aliases": ["Tiffy"],
+    }
+    # Now they are the same, so they become one entry.
+    expect(page.locator(".rows .row")).to_have_count(1)
+
+
+def test_paypal(page):
+    page.evaluate(
+        """() => {
+      window.contacts = [
+        contact(1, "a", "Anna", "Mail", { emails: [{ value: "pay@example.com", type: "PayPal" }, { value: "anna@example.com", type: "home" }] }),
+        contact(2, "a", "Ben", "Link", { emails: [{ value: "ben@example.com", type: "paypal" }], links: [{ value: "paypal.me/BenLink", type: "" }] }),
+        contact(3, "a", "Carl", "Fake", { links: [{ value: "https://paypal.me.example.com/x", type: "" }] }),
+      ];
+      window.copied = []; document.execCommand = () => window.copied.push(document.activeElement.value) > 0;
+      push();
+    }"""
+    )
+    row(page, "Anna").click()
+    button = page.locator(".acts [data-a=paypal]")
+    assert button.get_attribute("href").startswith("https://www.paypal.com/")
+    # The PayPal address is not the one for writing to.
+    expect(page.locator(".acts a[href='mailto:anna@example.com']")).to_have_count(1)
+    button.evaluate("(e) => e.addEventListener('click', (x) => x.preventDefault())")
+    button.click()
+    expect(page.locator(".toast")).to_contain_text("pay@example.com copied")
+    assert page.evaluate("window.copied") == ["pay@example.com"]
+    # With https, there is a real clipboard. If nothing works, the address is shown.
+    page.evaluate(
+        """() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { window.copied.push("new " + t); } } }); }"""
+    )
+    button.click()
+    page.wait_for_timeout(100)
+    assert page.evaluate("window.copied.at(-1)") == "new pay@example.com"
+    page.evaluate(
+        "() => { delete navigator.clipboard; document.execCommand = () => false; }"
+    )
+    button.click()
+    expect(page.locator(".toast")).to_contain_text("Enter pay@example.com")
+
+    page.evaluate(
+        "() => document.querySelector('google-contacts-sync-panel')._go({ n: 'contact', k: 'a/people/c2' })"
+    )
+    link = page.locator(".acts a[href='https://www.paypal.com/paypalme/BenLink']")
+    expect(link).to_have_count(1)
+    # Something that only looks like PayPal gets no button.
+    page.evaluate(
+        "() => document.querySelector('google-contacts-sync-panel')._go({ n: 'contact', k: 'a/people/c3' })"
+    )
+    expect(page.locator(".pane h1")).to_have_text("Carl Fake")
+    expect(page.locator(".acts a[href*=paypal]")).to_have_count(0)

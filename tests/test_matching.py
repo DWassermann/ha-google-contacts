@@ -237,3 +237,84 @@ def test_aliases_count_as_names():
     c = contact(3, "Vroni Beispiel", source={"entry_id": "b"})
     d = contact(4, "Vroni", source={"entry_id": "b"})
     assert same_people([a, c, d], set()) == []
+
+
+def test_short_names():
+    from custom_components.google_contacts_sync.matching import compare
+
+    phone, born = ["0171 1234567"], (1990, 6, 1)
+    steffi = contact(1, "Steffi Muster", phone, (), born, source={"entry_id": "a"})
+    long = contact(2, "Stephanie Muster", phone, (), born, source={"entry_id": "b"})
+    assert compare(steffi, long) == (SURE, ["name", "phone", "birthday"])
+    assert len(same_people([steffi, long], set())) == 1
+    # Without anything in common, two forms of a name are two people.
+    assert compare(steffi, contact(3, "Stephanie Muster"))[0] == 0
+    assert compare(steffi, contact(3, "Stephanie Beispiel", phone))[0] == 0
+    # A family's number is not enough for different names, being born together is a hint.
+    assert compare(steffi, contact(3, "Max Muster", phone))[0] == 0
+    assert compare(steffi, contact(3, "Tiffany Muster", phone, (), born))[0] == LIKELY
+
+
+def test_forms_of_names():
+    from custom_components.google_contacts_sync.matching import name_words
+    from custom_components.google_contacts_sync.nicknames import same_first_name
+
+    def same(one, two):
+        return same_first_name(name_words(one), name_words(two))
+
+    assert same("Günther", "Gunter")
+    assert same("Vroni", "Veronika")
+    assert same("Bill", "William")
+    assert not same("Max", "Moritz")
+    assert not same("Xyz", "Xyz")
+
+
+def test_only_identical_contacts_are_one_entry():
+    phone = ["0171 1234567"]
+    a = contact(1, "Steffi Muster", phone, source={"entry_id": "a"})
+    b = contact(2, "Stephanie Muster", phone, source={"entry_id": "b"})
+
+    def joined():
+        return len(same_people([a, b], set(), only_identical=True)) == 1
+
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"name": ["Steffi Muster", "Stephanie Muster"]}
+    assert not joined()
+    b |= {"given_name": "Steffi", "name": "Steffi Muster"}
+    assert joined()
+    # What is personal doesn't count.
+    a |= {"note": "x", "labels": ["y"], "relations": [{"value": "z", "type": ""}]}
+    assert joined()
+    b["aliases"] = ["Tiffy"]
+    assert not joined()
+    a["aliases"] = ["tiffy"]
+    assert joined()
+    a["job_title"], b["job_title"] = "Chefin", "Leiterin"
+    [found] = account_differences([a, b], {"a"}, set())
+    assert found["differs"] == {"job_title": ["Chefin", "Leiterin"]}
+    assert account_differences([a, b], set(), set()) == []
+    assert account_differences([a, b], {"a"}, {found["ignore"]}) == []
+    b["job_title"] = "Chefin"
+
+    # Two photos: unknown at first, then different, or a copy
+    a |= {
+        "photo": "https://x/1",
+        "own_photo": True,
+        "photo_time": None,
+        "photo_id": None,
+    }
+    b |= {
+        "photo": "https://x/2",
+        "own_photo": True,
+        "photo_time": None,
+        "photo_id": None,
+    }
+    assert not joined()
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+    a |= {"photo_time": 0.0, "photo_id": "one"}
+    b |= {"photo_time": 0.0, "photo_id": "two"}
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"photo": ["https://x/1", "https://x/2"]}
+    b["photo_id"] = "one"
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+    assert joined()

@@ -12,6 +12,8 @@ from difflib import SequenceMatcher
 from itertools import combinations
 from typing import Any
 
+from .nicknames import same_first_name
+
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 _TITLES = {"dr", "prof", "dipl", "ing", "med", "mr", "mrs", "ms", "herr", "frau"}
 # A number or address shared by more contacts than this is a switchboard, not a person.
@@ -91,6 +93,18 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
         return 0, []
     if not first or not second:
         return LIKELY, reasons
+    family = name_words(one["family_name"])
+    if family and family == name_words(two["family_name"]):
+        # "Steffi" and "Stephanie", with the same number
+        if same_first_name(first - family, second - family):
+            sure = SURE if "birthday" in reasons else LIKELY
+            return sure, ["name", *reasons]
+        # Born on the same day as well. Only twins would be two people.
+        if "birthday" in reasons and "-" not in (
+            one["birthday"][0],
+            two["birthday"][0],
+        ):
+            return LIKELY, reasons
     if first < second or second < first:
         return LIKELY, ["similar_name", *reasons]
     # Families share numbers, so different names need to be the same but for a typo.
@@ -237,9 +251,12 @@ def missing_from(contact: dict[str, Any], other: dict[str, Any]) -> dict[str, An
         or (contact["birthday"][0] == "-" and other["birthday"][0] != "-")
     ):
         result["birthday"] = other["birthday"]
-    for field in ("company", "nickname"):
+    for field in ("company", "job_title"):
         if other[field] and not contact[field]:
             result[field] = other[field]
+    have = {a.casefold() for a in (*contact["aliases"], contact["given_name"])}
+    if new := [a for a in other["aliases"] if a.casefold() not in have]:
+        result["aliases"] = new
     if (
         other["photo"]
         and other["photo"] != contact["photo"]
@@ -247,6 +264,52 @@ def missing_from(contact: dict[str, Any], other: dict[str, Any]) -> dict[str, An
     ):
         result["photo"] = other["photo"]
     return result
+
+
+def differences(one: dict[str, Any], two: dict[str, Any]) -> dict[str, list[str]]:
+    """Return what both have, but not the same. Only one of the two can stay."""
+    result = {}
+    names = [f"{c['given_name']} {c['family_name']}".strip() for c in (one, two)]
+    for field, values in (
+        ("name", names),
+        ("company", [one["company"], two["company"]]),
+        ("job_title", [one["job_title"], two["job_title"]]),
+    ):
+        if all(values) and values[0] != values[1]:
+            result[field] = values
+    if (
+        one["own_photo"]
+        and two["own_photo"]
+        and not _newer_photo(one, two)
+        and not _newer_photo(two, one)
+        and _same_photo(one, two) is False
+    ):
+        result["photo"] = [one["photo"], two["photo"]]
+    return result
+
+
+def _same_photo(one: dict[str, Any], two: dict[str, Any]) -> bool | None:
+    """Return whether both photos are the same picture, or None if nobody looked yet."""
+    if one["photo"] == two["photo"]:
+        return True
+    ids = one.get("photo_id"), two.get("photo_id")
+    if None in ids:
+        return None
+    # A copy is as old as its original.
+    return ids[0] == ids[1] or 0 < one["photo_time"] == two["photo_time"]
+
+
+def identical(one: dict[str, Any], two: dict[str, Any]) -> bool:
+    """Return whether two accounts have the same about a person.
+
+    Notes, labels and relationships don't count: they are personal.
+    """
+    return (
+        not missing_from(one, two)
+        and not missing_from(two, one)
+        and not differences(one, two)
+        and not (one["own_photo"] and two["own_photo"] and not _same_photo(one, two))
+    )
 
 
 def _newer_photo(contact: dict[str, Any], other: dict[str, Any]) -> bool:
@@ -286,7 +349,10 @@ def account_differences(
             }
             for one, two in (pair, pair[::-1])
         ]
-        if not any(s["missing"] for s in sides):
+        differs = (
+            differences(*pair) if any(s["entry_id"] in editable for s in sides) else {}
+        )
+        if not differs and not any(s["missing"] for s in sides):
             continue
         # Leaving things as they are holds until something else is missing. Photo addresses
         # change by themselves, so only whether there is one counts.
@@ -296,11 +362,20 @@ def account_differences(
             | ({"photo_time": two["photo_time"]} if s["newer_photo"] else {})
             for s, two in zip(sides, pair[::-1], strict=True)
         ]
+        if differs:
+            photos = [c.get("photo_id") for c in pair] if "photo" in differs else []
+            lacks.append(differs | {"photo": photos})
         digest = hashlib.sha256(json.dumps(lacks, sort_keys=True).encode()).hexdigest()
         ignore = f"keep:{key}:{digest[:16]}"
         if ignore not in dismissed:
             result.append(
-                {"score": score, "reasons": reasons, "sides": sides, "ignore": ignore}
+                {
+                    "score": score,
+                    "reasons": reasons,
+                    "sides": sides,
+                    "differs": differs,
+                    "ignore": ignore,
+                }
             )
     return sorted(result, key=lambda r: (-r["score"], r["ignore"]))
 
@@ -317,7 +392,7 @@ def in_several_accounts(contacts: list[dict[str, Any]]) -> set[str]:
 
 
 def same_people(
-    contacts: list[dict[str, Any]], dismissed: set[str]
+    contacts: list[dict[str, Any]], dismissed: set[str], only_identical: bool = False
 ) -> list[list[dict[str, str]]]:
     """Return pairs of contacts with the same name in two accounts that are one person.
 
@@ -343,4 +418,5 @@ def same_people(
         for one, two in pairs
         if partners[one["id"], two["source"]["entry_id"]] == 1
         and partners[two["id"], one["source"]["entry_id"]] == 1
+        and (not only_identical or identical(one, two))
     ]

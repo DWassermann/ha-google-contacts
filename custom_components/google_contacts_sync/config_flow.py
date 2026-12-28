@@ -26,6 +26,7 @@ from homeassistant.helpers.selector import (
 
 from .application_credentials import async_reuse_calendar_credentials
 from .const import (
+    CONF_ADDRESS_SEARCH,
     CONF_GEOCODE,
     CONF_PERSON,
     CONTACTS_SCOPE,
@@ -41,6 +42,7 @@ OPTIONS_SCHEMA = vol.Schema(
             EntitySelectorConfig(domain="person")
         ),
         vol.Required(CONF_GEOCODE, default=False): BooleanSelector(),
+        vol.Required(CONF_ADDRESS_SEARCH, default=False): BooleanSelector(),
     }
 )
 
