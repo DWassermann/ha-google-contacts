@@ -29,7 +29,7 @@
   window.calls = [];
   window.delay = 0;
   let send;
-  const push = () => send({ contacts: window.contacts, accounts });
+  const push = () => send({ contacts: window.contacts, accounts, version: window.version || "1" });
   Object.assign(window, { contact, push, accounts });
   const hass = {
     language: "en", user: { id: "1" }, entities: {},

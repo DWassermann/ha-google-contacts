@@ -9,7 +9,7 @@ HERE = Path(__file__).parent
 PANEL = HERE.parent / "custom_components/google_contacts_sync/panel.js"
 HTML = """<!doctype html><meta name=viewport content="width=device-width">
 <style>html,body{margin:0;height:100%}</style><body>
-<script type=module src="/panel.js"></script>"""
+<script type=module src="/panel.js?v=1"></script>"""
 
 
 @pytest.fixture(scope="module")
@@ -28,7 +28,7 @@ def page(browser):
 
     def answer(route):
         url = route.request.url
-        if url.endswith("/panel.js"):
+        if "/panel.js" in url:
             route.fulfill(content_type="text/javascript", body=PANEL.read_text())
         elif url == "http://ha.test/contacts":
             route.fulfill(content_type="text/html", body=HTML)
@@ -384,3 +384,22 @@ def test_iban(page):
     shown.click()
     expect(page.locator(".toast")).to_have_text("IBAN copied")
     assert page.evaluate("window.copied") == ["DE89370400440532013000"]
+
+
+def test_reloads_after_an_update(page):
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    page.locator("[name=given_name]").fill("Erica")
+    # Never while something is being edited
+    page.evaluate("() => { window.version = '2'; push(); }")
+    page.wait_for_timeout(200)
+    expect(page.locator("[name=given_name]")).to_have_value("Erica")
+    with page.expect_navigation():
+        page.locator("[data-a=save]").click()
+    # Only once, even if the old page comes back.
+    page.evaluate((HERE / "panel.js").read_text())
+    page.evaluate("() => { window.version = '2'; }")
+    expect(page.locator(".rows .row:not(.sk)")).to_have_count(3)
+    page.evaluate("() => push()")
+    page.wait_for_timeout(300)
+    assert page.evaluate("window.version") == "2"

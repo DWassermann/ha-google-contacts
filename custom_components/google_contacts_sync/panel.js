@@ -55,6 +55,7 @@ const CODES = { DE: 49, AT: 43, CH: 41, LI: 423, LU: 352, NL: 31, BE: 32, FR: 33
 const compact = (v) => v.replace(/[\s-]/g, "").toUpperCase(), grouped = (v) => compact(v).replace(/(.{4})(?=.)/g, "$1 ");
 // The two check digits catch almost every typing error.
 const isIban = (v) => /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) && (!v.startsWith("DE") || v.length === 22) && [...(v.slice(4) + v.slice(0, 4))].reduce((r, x) => (r * (x > "9" ? 100 : 10) + parseInt(x, 36)) % 97, 0) === 1;
+const VERSION = new URL(import.meta.url).searchParams.get("v");
 const PAYPAL = "https://www.paypal.com/myaccount/transfer/homepage", isPayPal = (e) => (e.type || "").trim().toLowerCase() === "paypal";
 const NETS = [["instagram.com", "Instagram", "instagram"], ["linkedin.com", "LinkedIn", "linkedin"], ["facebook.com", "Facebook", "facebook"], ["xing.com", "Xing", "account-tie-outline"], ["youtube.com", "YouTube", "youtube"], ["github.com", "GitHub", "github"], ["tiktok.com", "TikTok", "music-note"], ["t.me", "Telegram", "send"], ["x.com", "X", "twitter"], ["twitter.com", "X", "twitter"], ["snapchat.com", "Snapchat", "snapchat"], ["paypal.me", "PayPal", "wallet-outline"]];
 const keyOf = (c) => c.source.entry_id + "/" + c.id;
@@ -160,12 +161,18 @@ class ContactsPanel extends HTMLElement {
   _subscribe() {
     this.state = "loading";
     this._unsub = this._h.connection.subscribeMessage((m) => {
-      this.state = "ok"; this.accounts = m.accounts;
+      this.state = "ok"; this.accounts = m.accounts; this._latest = m.version; if (this._renew()) return;
       this.contacts = m.contacts; for (const c of m.contacts) { c.find = null; c.links ||= []; c.relations ||= []; c.ibans ||= []; c.aliases ||= c.nickname ? [c.nickname] : []; }
       this._list(); if (this.view.n === "contact") this._show();
       clearTimeout(this._st); this._st = setTimeout(() => this._suggest(), 400);
     }, { type: D + "/subscribe" });
     this._unsub.catch(() => { this.state = "lost"; this._unsub = null; this._list(); });
+  }
+  // After an update, the open page is still the old one. Load the new one, once, and never while something is being edited.
+  _renew() {
+    if (!VERSION || !this._latest || this._latest === VERSION || this._dirty || this._busy || !this.$over?.hidden) return false;
+    try { if (sessionStorage.getItem(D) === this._latest) return false; sessionStorage.setItem(D, this._latest); } catch (e) { return false; }
+    location.reload(); return true;
   }
   // Show that something is going on for as long as it takes: a line at the top, and a circle on the button that started it.
   async _load(work, button) {
@@ -306,6 +313,7 @@ class ContactsPanel extends HTMLElement {
 
   // ---- pane
   _go(view) {
+    if (this._renew()) return;
     this.view = view; this._show(); this.$pane.scrollTop = 0;
     this.$rows.querySelectorAll(".row.on").forEach((r) => r.classList.remove("on"));
     if (view.k) [...this.$rows.querySelectorAll(".row")].find((r) => r.dataset.k === view.k)?.classList.add("on");

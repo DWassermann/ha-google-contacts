@@ -120,7 +120,10 @@ async def test_ibans_only_for_those_who_can_edit(
         client = await hass_ws_client(hass)
         await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
         assert (await client.receive_json())["success"]
-        contacts = (await client.receive_json())["event"]["contacts"]
+        event = (await client.receive_json())["event"]
+        manifest = json.loads((CODE / "manifest.json").read_text())
+        assert event["version"] == manifest["version"]
+        contacts = event["contacts"]
         await client.send_json_auto_id({"type": f"{DOMAIN}/suggestions"})
         return contacts, json.dumps(await client.receive_json())
 

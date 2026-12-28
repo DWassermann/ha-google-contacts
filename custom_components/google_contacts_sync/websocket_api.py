@@ -19,6 +19,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.loader import async_get_loaded_integration
 
 from .addresses import DATA_SEARCH, proposals
 from .api import ApiError
@@ -171,6 +172,8 @@ def ws_subscribe(
     def send() -> None:
         nonlocal last
         event = {
+            # A page that was open during an update is an old one, and loads itself again.
+            "version": str(async_get_loaded_integration(hass, DOMAIN).version),
             "photos": hass.data[DATA_PHOTOS].revision,
             "contacts": [
                 c if _can_edit(hass, connection, e) else without_ibans(c)
