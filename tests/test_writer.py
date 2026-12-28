@@ -296,9 +296,8 @@ async def test_merge_and_undo(hass, ws, google):
     before = copy.deepcopy(google.people)
 
     found = await ws("suggestions")
-    assert [
-        set(g["ids"]) for g in found["duplicates"]
-    ] == []  # "M" is not the same word
+    # "M" is not the same word, so only the number is the same.
+    assert [g["score"] for g in found["duplicates"]] == [0.5]
     preview = await ws("merge_preview", ids=[one, two], name_from=two)
     assert google.people == before
     assert preview["contact"]["name"] == "Erika M"

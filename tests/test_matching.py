@@ -5,6 +5,7 @@ import pytest
 from custom_components.google_contacts_sync.contact import parse
 from custom_components.google_contacts_sync.matching import (
     LIKELY,
+    SAME_NUMBER,
     SURE,
     account_differences,
     duplicates,
@@ -69,7 +70,11 @@ def test_phones(one, two, same):
             LIKELY,
         ),
         # A family's shared number
-        (("Erika Muster", ["0171 1234567"]), ("Max Muster", ["0171 1234567"]), 0),
+        (
+            ("Erika Muster", ["0171 1234567"]),
+            ("Max Muster", ["0171 1234567"]),
+            SAME_NUMBER,
+        ),
         (("Erika",), ("Erika",), 0),
         # Father and son
         (("Max Muster", [], [], (1950, 1, 2)), ("Max Muster", [], [], (1980, 1, 2)), 0),
@@ -396,3 +401,44 @@ def test_pairs_chosen_by_the_user():
     assert (group["ids"], group["reasons"]) == ([a["id"], c["id"]], ["chosen"])
     # One of them is gone.
     assert duplicates([a], set(), {pair_key(a["id"], c["id"])}) == []
+
+
+def test_same_number_is_always_listed():
+    a = contact(1, "Laura Alt", ["0171 1234567"], source={"entry_id": "a"})
+    b = contact(2, "Timo Bach", ["+49 171 1234567"], source={"entry_id": "a"})
+    [group] = duplicates([a, b], set())
+    assert (group["ids"], group["reasons"]) == ([a["id"], b["id"]], ["phone"])
+    assert group["score"] < 1
+    assert duplicates([a, b], {pair_key(a["id"], b["id"])}) == []
+
+    # The other account's Laura has another name by now.
+    other = contact(3, "Laura Neu", ["0171 1234567"], source={"entry_id": "b"})
+    [found] = account_differences([a, other], {"a", "b"}, set())
+    assert found["score"] < 1
+    # Nobody's photo is offered to someone who only shares the number,
+    other |= {"photo": "https://x/p", "own_photo": True}
+    assert photo_suggestions([a, other]) == []
+    # and nobody becomes one entry with them.
+    assert same_people([a, other], set()) == []
+    # Timo is in the other account himself, so there he is not taken for Laura.
+    timo = contact(4, "Timo Bach", ["0171 1234567"], source={"entry_id": "b"})
+    pairs = [
+        {s["contact_id"] for s in g["sides"]}
+        for g in account_differences([a, b, other, timo], {"a", "b"}, set())
+    ]
+    assert pairs == [{a["id"], other["id"]}]
+
+
+def test_same_number_does_not_join_groups():
+    a = contact(1, "Erika Muster", ["0171 1234567"])
+    b = contact(2, "Erika Muster", ["0171 1234567"])
+    c = contact(3, "Max Muster", ["0171 1234567"])
+    [group] = duplicates([a, b, c], set())
+    assert group["ids"] == [a["id"], b["id"]]
+    # One number each with two others, and another birthday
+    b = contact(2, "Nina Muster", ["0171 1234567", "030 5555555"], [], (1980, 1, 2))
+    c = contact(3, "Max Muster", ["030 5555555"], [], (1990, 1, 2))
+    assert [g["ids"] for g in duplicates([a, b, c], set())] == [
+        [a["id"], b["id"]],
+        [b["id"], c["id"]],
+    ]

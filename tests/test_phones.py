@@ -91,3 +91,27 @@ async def test_apply_and_undo(hass, ws, google, monkeypatch):  # noqa: F811
     [found] = (await ws("suggestions"))["phones"]
     await ws("address_ignore", keys=[i["key"] for i in found["items"]])
     assert (await ws("suggestions"))["phones"] == []
+
+
+async def test_a_number_that_is_there_twice(hass, ws, google, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(writer_module, "WRITE_PAUSE", 0)
+    hass.config.country = "DE"
+    numbers = [
+        {"value": "+49 171 1234567"},
+        {"value": "+49 89 123456", "type": "work"},
+        {"value": "0171 1234567", "type": "mobile"},
+        {"value": "+49 171 1234567", "type": "home"},
+    ]
+    one = google.add("Erika Muster", phoneNumbers=numbers)
+    [found] = (await ws("suggestions"))["phones"]
+    assert [i["twice"] for i in found["items"]] == [True, True]
+    assert len({i["key"] for i in found["items"]}) == 2
+    result = await ws("address_apply", batch="d" * 32, items=found["items"])
+    assert result == {"done": 1, "skipped": 0}
+    assert [
+        (p["value"], p.get("type")) for p in google.people[one]["phoneNumbers"]
+    ] == [("+49 171 1234567", "mobile"), ("+49 89 123456", "work")]
+    result = await ws("suggestions")
+    assert result["phones"] == []
+    await ws("undo", backup_id=result["undo"][0]["id"])
+    assert len(google.people[one]["phoneNumbers"]) == 4

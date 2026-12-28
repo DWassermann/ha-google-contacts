@@ -340,10 +340,18 @@ def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str,
     todo = {i["original"]: i for i in items if "street" in i}
     body: dict[str, Any] = {}
     if any(v.get("value") in phones for v in saved.get("phoneNumbers", [])):
-        body["phoneNumbers"] = [
-            v | {"value": phones.get(v.get("value"), v.get("value"))}
-            for v in saved["phoneNumbers"]
-        ]
+        numbers: dict[str, dict[str, Any]] = {}
+        body["phoneNumbers"] = []
+        for v in saved["phoneNumbers"]:
+            number = v | {"value": phones.get(v.get("value"), v.get("value"))}
+            if first := numbers.get(number["value"]):
+                # Once is enough, but keep the label if only this one has it.
+                if not first.get("type") and number.get("type"):
+                    first["type"] = number["type"]
+                continue
+            if number["value"] in phones.values():
+                numbers[number["value"]] = number
+            body["phoneNumbers"].append(number)
     if added := [
         {"person": i["original"], "type": i["relation"]}
         for i in items
