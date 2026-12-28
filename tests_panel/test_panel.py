@@ -152,7 +152,7 @@ def test_take_over_a_contact(page):
     assert not {"latitude", "longitude"} & set(changes["addresses"][0])
     assert changes["aliases"] == ["Maxi"]
     # What is personal stays with Joe.
-    assert not {"note", "labels", "relations"} & set(changes)
+    assert not {"note", "labels"} & set(changes)
     assert last(page, "photo")["from"] == {"entry_id": "b", "contact_id": "people/c2"}
 
 
@@ -491,3 +491,27 @@ def test_edit_from_the_list_of_numbers(page):
     page.locator("[data-a=close]").click()
     # The choice made before is still there.
     expect(box).not_to_be_checked()
+
+
+def test_copy_iban_and_relationship(page):
+    page.evaluate(
+        """() => {
+      const P = document.querySelector("google-contacts-sync-panel"), side = (n, e, missing = {}) => ({ entry_id: e, contact_id: "people/c" + n, missing, newer_photo: false });
+      window.accounts[1].can_edit = true;
+      window.contacts = [contact(1, "a", "Max", "Muster"), contact(2, "b", "Max", "Muster", { ibans: ["AT611904300234573201"], relations: [{ value: "Oma Muster", type: "mother" }] })];
+      push();
+      P._go({ n: "sync", back: { n: "tidy" }, s: { differs: {}, sides: [side(1, "a"), side(2, "b", { ibans: ["DE89370400440532013000"], relations: [{ value: "Stephanie Muster", type: "spouse" }] })] } });
+    }"""
+    )
+    expect(page.locator(".pane")).to_contain_text("DE89 3704 0044 0532 0130 00")
+    expect(page.locator(".pane")).to_contain_text("Spouse")
+    page.locator("[data-a=copy]").click()
+    expect(page.locator(".toast")).to_have_text("Saved")
+    # What was there stays.
+    assert last(page, "save")["changes"] == {
+        "ibans": ["AT611904300234573201", "DE89370400440532013000"],
+        "relations": [
+            {"value": "Oma Muster", "type": "mother"},
+            {"value": "Stephanie Muster", "type": "spouse"},
+        ],
+    }
