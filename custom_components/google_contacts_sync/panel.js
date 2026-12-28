@@ -50,6 +50,8 @@ const INVERSE = { spouse: "spouse", partner: "partner", domesticPartner: "partne
 // People who often live together
 const FAMILY = ["spouse", "partner", "domesticPartner", "child", "mother", "father", "parent", "brother", "sister", "sibling", "relative"];
 const PARENTS = ["mother", "father", "parent"];
+// The order in which relationships are listed, everywhere: partner, children, parents, brothers and sisters, everyone else
+const KIN = [["spouse", "partner", "domesticPartner"], ["child"], PARENTS, ["brother", "sister", "sibling"], ["relative"]];
 // Calling codes, to turn a national number into the international one that WhatsApp needs
 const CODES = { DE: 49, AT: 43, CH: 41, LI: 423, LU: 352, NL: 31, BE: 32, FR: 33, IT: 39, ES: 34, PT: 351, GB: 44, IE: 353, DK: 45, SE: 46, NO: 47, FI: 358, PL: 48, CZ: 420, US: 1, CA: 1, AU: 61, NZ: 64 };
 const compact = (v) => v.replace(/[\s-]/g, "").toUpperCase(), grouped = (v) => compact(v).replace(/(.{4})(?=.)/g, "$1 ");
@@ -248,6 +250,10 @@ class ContactsPanel extends HTMLElement {
   // Every name someone goes by: the full name, the aliases, and the aliases with the family name
   names(c) { return (c.keys ||= new Set([c.name, ...c.aliases, ...c.aliases.map((a) => a + " " + c.family_name)].map(nameKey))); }
   named(name, entry) { const n = nameKey(name), exact = this.contacts.filter((c) => nameKey(c.name) === n), l = exact.length ? exact : this.contacts.filter((c) => this.names(c).has(n)), own = l.filter((c) => c.source.entry_id === entry); return own.length === 1 ? own[0] : !own.length && l.length === 1 ? l[0] : null; }
+  _byKin(l, type, name) {
+    const cmp = new Intl.Collator(this._h.language).compare, at = (x) => { const n = KIN.findIndex((k) => k.includes(type(x))); return n < 0 ? KIN.length : n; };
+    return [...l].sort((a, b) => at(a) - at(b) || cmp(name(a), name(b)));
+  }
   // Everyone related to a contact: what is saved on it, what others say about it, and brothers and sisters through the same parents
   related(c) {
     const out = [], self = [c, ...this.others(c)], seen = new Set(self.map(keyOf));
@@ -259,7 +265,7 @@ class ContactsPanel extends HTMLElement {
       for (const x of [p, ...this.others(p)]) for (const r of x.relations) if (r.type === "child") add(this.named(r.value, x.source.entry_id), r.value, "sibling", true);
       back(p, (o, t) => PARENTS.includes(t) && add(o, "", "sibling", true));
     }
-    return out;
+    return this._byKin(out, (r) => r.t, (r) => r.name);
   }
   type(t) { return this.t[t] && [...Object.values(TYPES).flat(), ...Object.keys(INVERSE), "employee"].includes(t) ? this.t[t] : t; }
 
@@ -399,7 +405,7 @@ class ContactsPanel extends HTMLElement {
   _editView(v) {
     if (v.done) return; v.done = true;
     const c = v.k ? this.get(v.k) : { phones: [{ value: "", type: "mobile" }], emails: [], addresses: [], links: [], relations: [], ibans: [], birthday: "" }, f = (k) => `<label class="f"><span>${this.tx(k)}</span><input name="${k}" value="${esc(c[k] || "")}" autocomplete="off"></label>`;
-    v.c = structuredClone(c); const b = c.birthday || "", can = this.accounts.filter((a) => a.can_edit);
+    v.c = structuredClone(c); c.relations = v.c.relations = this._byKin(c.relations, (x) => x.type, (x) => x.value); const b = c.birthday || "", can = this.accounts.filter((a) => a.can_edit);
     const many = (k, add) => `<span class="lab">${this.tx(k)}</span>${k === "relations" ? `<p class="note">${esc(this.tx("relHint", { who: c.given_name || c.name || "…" }))}</p>` : ""}<div data-l="${k}">${c[k].map((x) => (k === "addresses" ? this._addr(x) : this._val(k, x))).join("")}</div><button class="more" data-a="addVal" data-f="${k}">${icon("plus")}${this.tx(add)}</button>`;
     this.$pane.innerHTML = this._top(`<button class="btn p" data-a="save">${this.tx("save")}</button>`) + `<div class="in"><h2>${this.tx(v.k ? "edit" : "add")}</h2>
       ${!v.k && can.length > 1 ? `<label class="f"><span>${this.tx("account")}</span><select name="entry">${can.map((a) => `<option value="${esc(a.entry_id)}"${this._h.states[a.person]?.attributes.user_id === this._h.user?.id ? " selected" : ""}>${esc(this.who(a.entry_id))}</option>`).join("")}</select></label>` : ""}

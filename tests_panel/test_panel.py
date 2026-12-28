@@ -737,3 +737,24 @@ def test_take_over_an_address_labelled_work(page):
     page.locator("[data-a=move]").click()
     expect(page.locator(".dlg")).to_have_count(0)
     assert set(saves(page)) == {"people/c2", "people/c3"}
+
+
+def test_order_of_relationships(page):
+    page.evaluate(
+        """() => {
+      const r = (value, type) => ({ value, type });
+      window.contacts = [contact(1, "a", "Simon", "Muster", { relations: [r("Bea", "friend"), r("Zoe", "child"), r("Conny", "sister"), r("Änne", "child"), r("Oma", "mother"), r("Ben", "child"), r("Anita", "spouse")] })];
+      push();
+    }"""
+    )
+    row(page, "Simon").click()
+    order = ["Anita", "Änne", "Ben", "Zoe", "Oma", "Conny", "Bea"]
+    names = page.locator(".pane .li .t").all_inner_texts()
+    assert [n.split("\n")[0] for n in names] == order
+    page.locator("[data-a=edit]").click()
+    inputs = page.locator("[data-v=relations] input")
+    assert [inputs.nth(i).input_value() for i in range(7)] == order
+    # The order alone is no change.
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".pane h1")).to_have_text("Simon Muster")
+    assert last(page, "save") is None
