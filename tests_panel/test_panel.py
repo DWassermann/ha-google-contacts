@@ -689,3 +689,51 @@ def test_removing_needs_both_accounts(page):
     page.evaluate(SYNC, {"can": False})
     expect(page.locator("input[name=dif-company]").first).to_be_visible()
     assert page.locator("input[value=drop], input[value=new]").count() == 0
+
+
+BARTHS = """(type) => {
+  const adr = { value: "Weg 9, 12345 Ort", type, street: "Weg 9", extended: "", postal_code: "12345", city: "Ort", country: "", latitude: 1, longitude: 2 };
+  window.contacts = [
+    contact(1, "a", "Simon", "Muster", { addresses: [adr], relations: [{ value: "Anita Muster", type: "spouse" }, { value: "Conny Muster", type: "sister" }, { value: "Jacomo Muster", type: "child" }] }),
+    contact(2, "a", "Anita", "Muster"), contact(3, "a", "Jacomo", "Muster"),
+    contact(4, "a", "Conny", "Muster", { addresses: [{ ...adr, value: "Ring 1, 54321 Dorf", street: "Ring 1", type: "home" }] }),
+  ];
+  push();
+}"""
+
+
+def test_pass_on_an_address(page):
+    page.evaluate(BARTHS, "home")
+    row(page, "Simon").click()
+    expect(page.locator(".card")).to_contain_text(
+        "Missing for Anita Muster, Jacomo Muster"
+    )
+    page.locator("[data-a=share]").click()
+    boxes = page.locator(".dlg .pickadr input")
+    expect(boxes).to_have_count(3)
+    # The partner and the children, but not the sister, who lives elsewhere
+    assert [boxes.nth(i).is_checked() for i in range(3)] == [True, True, False]
+    page.locator("[data-a=move]").click()
+    expect(page.locator(".dlg")).to_have_count(0)
+    assert set(saves(page)) == {"people/c2", "people/c3"}
+    for call in saves(page).values():
+        [address] = call["changes"]["addresses"]
+        assert (address["street"], address["type"]) == ("Weg 9", "home")
+        assert "latitude" not in address
+
+
+def test_take_over_an_address_labelled_work(page):
+    page.evaluate(BARTHS, "work")
+    row(page, "Jacomo").click()
+    button = page.locator("[data-a=share]")
+    expect(button).to_contain_text("Use Simon Muster")
+    expect(page.locator(".card")).to_have_count(0)
+    button.click()
+    checked = page.locator(".dlg .pickadr:has(:checked)")
+    # Only for the one whose page this is. The others can be ticked.
+    expect(checked).to_have_count(1)
+    expect(checked).to_contain_text("Jacomo")
+    page.locator(".dlg .pickadr").filter(has_text="Anita").click()
+    page.locator("[data-a=move]").click()
+    expect(page.locator(".dlg")).to_have_count(0)
+    assert set(saves(page)) == {"people/c2", "people/c3"}
