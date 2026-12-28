@@ -2,7 +2,7 @@
 const D = "google_contacts_sync";
 const TEXT = {
   en: {
-    search: "Search contacts", all: "All", noPhoto: "No photo", ibans: "IBAN", addIban: "Add IBAN", ibanCopied: "IBAN copied", ibanBad: "Please check this IBAN: {m}", paypal: "PayPal", ppCopied: "{m} copied. Paste it as the recipient in PayPal.", ppType: "Enter {m} as the recipient in PayPal.", notYours: "You may not change {who}’s account, so nothing can be copied there. An administrator can allow it in the options of that account.", pName: "Name", isDifferent: "different", both: "Leave both", differs: "Which one is right for both?", undoSync: "Synchronized", acTitle: "Compare accounts", acHint: "These people are in both accounts, but not with the same details. Once both are the same, they become one entry in the list. Notes, labels and relationships stay private.", acCheck: "Synchronize", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Synchronize {n} details", copy1: "Synchronize 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …", notWith: "Not in {who}’s contacts", takeC: "Add", taken: "Added to {who}’s contacts", twice: "{who} already has a contact named {name}. Add another one?", takenNote: "Notes, labels and relationships are not copied.", noPic: "Added, but without the photo.",
+    search: "Search contacts", all: "All", noPhoto: "No photo", ibans: "IBAN", addIban: "Add IBAN", ibanCopied: "IBAN copied", ibanBad: "Please check this IBAN: {m}", paypal: "PayPal", ppCopied: "{m} copied. Paste it as the recipient in PayPal.", ppType: "Enter {m} as the recipient in PayPal.", alreadySame: "Nothing left to synchronize here.", notYours: "You may not change {who}’s account, so nothing can be copied there. An administrator can allow it in the options of that account.", pName: "Name", isDifferent: "different", both: "Leave both", differs: "Which one is right for both?", undoSync: "Synchronized", acTitle: "Compare accounts", acHint: "These people are in both accounts, but not with the same details. Once both are the same, they become one entry in the list. Notes, labels and relationships stay private.", acCheck: "Synchronize", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Synchronize {n} details", copy1: "Synchronize 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …", notWith: "Not in {who}’s contacts", takeC: "Add", taken: "Added to {who}’s contacts", twice: "{who} already has a contact named {name}. Add another one?", takenNote: "Notes, labels and relationships are not copied.", noPic: "Added, but without the photo.",
     noAccount: "No Google account is connected yet. Add one under Settings > Devices & services.",
     lost: "The contacts could not be loaded.", retry: "Try again",
     call: "Call", message: "Message", email: "Email", route: "Map", edit: "Edit", remove: "Delete", back: "Back", menu: "Menu", add: "New contact",
@@ -20,7 +20,7 @@ const TEXT = {
     changed_meanwhile: "The contact was changed somewhere else in the meantime. Please check it again.", google_error: "Google did not accept the change: {m}", failed: "That didn't work: {m}", badPhoto: "This picture could not be read.", badDate: "Please check the birthday.", empty: "Please enter a name, a phone number or an email address.", discard: "Discard your changes?", yes: "Discard",
   },
   de: {
-    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", ibans: "IBAN", addIban: "IBAN hinzufügen", ibanCopied: "IBAN kopiert", ibanBad: "Bitte prüfe diese IBAN: {m}", paypal: "PayPal", ppCopied: "{m} kopiert. Füge sie in PayPal als Empfänger ein.", ppType: "Gib in PayPal {m} als Empfänger ein.", notYours: "Das Konto von {who} darfst du nicht ändern, deshalb lässt sich nichts dorthin übernehmen. Ein Administrator kann es in den Optionen des Kontos erlauben.", pName: "Name", isDifferent: "verschieden", both: "Beide so lassen", differs: "Was gilt für beide?", undoSync: "Synchronisiert", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber nicht mit denselben Angaben. Sobald beide gleich sind, werden sie in der Liste zu einem Eintrag. Notizen, Labels und Beziehungen bleiben privat.", acCheck: "Synchronisieren", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben synchronisieren", copy1: "1 Angabe synchronisieren", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …", notWith: "Fehlt in den Kontakten von {who}", takeC: "Übernehmen", taken: "In die Kontakte von {who} übernommen", twice: "{who} hat schon einen Kontakt namens {name}. Trotzdem noch einen anlegen?", takenNote: "Notizen, Labels und Beziehungen werden nicht mitkopiert.", noPic: "Übernommen, aber ohne das Foto.",
+    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", ibans: "IBAN", addIban: "IBAN hinzufügen", ibanCopied: "IBAN kopiert", ibanBad: "Bitte prüfe diese IBAN: {m}", paypal: "PayPal", ppCopied: "{m} kopiert. Füge sie in PayPal als Empfänger ein.", ppType: "Gib in PayPal {m} als Empfänger ein.", alreadySame: "Hier gibt es nichts mehr zu synchronisieren.", notYours: "Das Konto von {who} darfst du nicht ändern, deshalb lässt sich nichts dorthin übernehmen. Ein Administrator kann es in den Optionen des Kontos erlauben.", pName: "Name", isDifferent: "verschieden", both: "Beide so lassen", differs: "Was gilt für beide?", undoSync: "Synchronisiert", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber nicht mit denselben Angaben. Sobald beide gleich sind, werden sie in der Liste zu einem Eintrag. Notizen, Labels und Beziehungen bleiben privat.", acCheck: "Synchronisieren", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben synchronisieren", copy1: "1 Angabe synchronisieren", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …", notWith: "Fehlt in den Kontakten von {who}", takeC: "Übernehmen", taken: "In die Kontakte von {who} übernommen", twice: "{who} hat schon einen Kontakt namens {name}. Trotzdem noch einen anlegen?", takenNote: "Notizen, Labels und Beziehungen werden nicht mitkopiert.", noPic: "Übernommen, aber ohne das Foto.",
     noAccount: "Es ist noch kein Google-Konto verbunden. Füge eins unter Einstellungen > Geräte & Dienste hinzu.",
     lost: "Die Kontakte konnten nicht geladen werden.", retry: "Erneut versuchen",
     call: "Anrufen", message: "Nachricht", email: "E-Mail", route: "Karte", edit: "Bearbeiten", remove: "Löschen", back: "Zurück", menu: "Menü", add: "Neuer Kontakt",
@@ -80,6 +80,7 @@ const CSS = `
 .pane .in{max-width:620px;margin:0 auto;padding:0 18px 48px}.head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:6px 0 18px}.head h1{margin:12px 0 0;font-size:25px;line-height:31px;font-weight:600;overflow-wrap:anywhere}.head p{margin:0;color:var(--mute);overflow-wrap:anywhere}
 .ph{position:relative;border-radius:50%}.ph .cam{position:absolute;right:-2px;bottom:-2px;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:var(--acc);color:var(--text-primary-color,#fff);--mdc-icon-size:20px}
 .acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:18px}.act{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;border-radius:16px;background:var(--soft);color:inherit;text-decoration:none;font-size:12px;line-height:16px;font-weight:500;--mdc-icon-size:22px;text-align:center}.act.off{opacity:.35;pointer-events:none}
+.duo{display:flex;align-items:center;gap:4px}.duo .row{flex:1;min-width:0}
 .acts.six{grid-template-columns:repeat(3,minmax(0,1fr))}
 .box{border:1px solid var(--line);border-radius:16px;background:var(--card-background-color);margin-bottom:14px;overflow:hidden}.li{display:flex;align-items:center;gap:14px;min-height:54px;padding:9px 16px;color:inherit;text-decoration:none;width:100%;text-align:left;--mdc-icon-size:21px}.li+.li{border-top:1px solid var(--line)}.in .li>input,.dlg .li>input{flex:none;width:21px;height:21px;min-height:0;margin:0;accent-color:var(--acc)}label.li{cursor:pointer}.li>ha-icon{flex:none;color:var(--mute)}.li .t{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-line}.li small{display:block;font-size:13px;line-height:17px;color:var(--mute)}
 .btn{min-height:44px;padding:0 20px;border-radius:22px;background:var(--soft);font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;--mdc-icon-size:19px}.btn.p{background:var(--acc);color:var(--text-primary-color,#fff)}.btn.d{color:var(--error-color)}.btn[disabled]{opacity:.45;cursor:default}.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.btns.e{justify-content:flex-end}
@@ -323,7 +324,7 @@ class ContactsPanel extends HTMLElement {
   _close(fromBack) {
     if (this._dirty && !fromBack) return this._ask(this.tx("discard"), "", this.tx("yes"), () => { this._dirty = false; this._close(); });
     this._dirty = false; const v = this.view;
-    if (!fromBack && v.back) return this._go(v.back);
+    if (!fromBack && v.back) return ["sync", "norm"].includes(v.back.n) && v.n !== v.back.n ? this._return(v.back) : this._go(v.back);
     this._dialog(); this.view = { n: "none" }; this._show();
     this.$rows.querySelectorAll(".row.on").forEach((r) => r.classList.remove("on"));
     if (this._deep) { this._deep = false; history.back(); }
@@ -478,7 +479,9 @@ class ContactsPanel extends HTMLElement {
     const entry = v.k ? old.source.entry_id : val("entry") || this.accounts.find((a) => a.can_edit)?.entry_id;
     const r = await this._ws("save", { entry_id: entry, changes: ch, ...(v.k ? { contact_id: old.id, seen: old.updated } : {}) }); if (!r) return;
     const had = new Set(old.relations.map((x) => fold(x.value))), fresh = (ch.relations || []).filter((x) => FAMILY.includes(x.type) && !had.has(fold(x.value))).map((x) => x.value);
-    this._dirty = false; this._say(this.tx("saved")); this._openSoon(entry + "/" + r.contact_id);
+    this._dirty = false; this._say(this.tx("saved"));
+    if (["sync", "norm"].includes(v.back?.n)) return this._return(v.back);
+    this._openSoon(entry + "/" + r.contact_id, 0, v.back?.n === "contact" ? v.back.back : undefined);
     const k = entry + "/" + r.contact_id, next = () => fresh.length && this._sameHome(k, fresh);
     const now = ch.addresses?.find((a) => !a.value && a.type !== "work" && a.original) || ch.addresses?.find((a) => !a.value && a.type !== "work");
     if (now || fresh.length) setTimeout(() => (now ? this._moved(k, now, fresh.map(fold), next) : next()), 500);
@@ -536,16 +539,16 @@ class ContactsPanel extends HTMLElement {
     const addresses = keep || !old ? [copy, ...to.addresses.map(plain)] : to.addresses.map((a) => (a === old ? copy : plain(a)));
     if (await this._ws("save", { entry_id: to.source.entry_id, contact_id: to.id, seen: to.updated, changes: { addresses } })) { this._dialog(); this._say(this.tx("saved")); setTimeout(next, 400); }
   }
-  _openSoon(k, n = 0) {
-    if (this.get(k)) return this._go({ n: "contact", k });
-    if (n < 20) this._load(new Promise((ok) => setTimeout(ok, 100))).then(() => this._openSoon(k, n + 1)); else this._close();
+  _openSoon(k, n = 0, back) {
+    if (this.get(k)) return this._go({ n: "contact", k, back });
+    if (n < 20) this._load(new Promise((ok) => setTimeout(ok, 100))).then(() => this._openSoon(k, n + 1, back)); else this._close();
   }
   _norm(kind) { const l = (k) => (this.sug[k] || []).map((x) => ({ incomplete: 0, ...x, kind: k })); return kind ? l(kind) : [...l("addresses"), ...l("phones")]; }
   _normView(v) {
     const tel = v.kind === "phones", x = this._norm(v.kind).find((y) => y.entry_id === v.e) || { items: [], incomplete: 0 }, web = v.web || [], l = v.l = [...web, ...x.items.filter((i) => !web.some((w) => w.key === i.key))], off = (v.off ||= new Set());
     this.$pane.innerHTML = this._top(l.length ? `<button class="btn p" data-a="normApply">${this.tx("normApply")}</button>` : "") + `<div class="in norm"><h2>${this.tx(tel ? "telTitle" : "normTitle")}</h2><p class="note">${this.tx(l.length ? (tel ? "telHint" : "normHint") : tel ? "telEmpty" : "normEmpty")}</p>`
       + (x.incomplete && !v.asked && this.account(v.e)?.address_search ? `<button class="more" data-a="normWeb">${icon("cloud-search-outline")}${esc(this.tx("normWeb", { n: Math.min(x.incomplete, 25) }))}</button>` : "")
-      + (l.length ? `<div class="box"><label class="li"><input type="checkbox" class="all"><span class="t">${this.tx("normAll")}</span></label>${l.map((i, n) => `<label class="li"><input type="checkbox" class="one" data-i="${n}"${off.has(i.key) ? "" : " checked"}><span class="t">${esc(this.get(v.e + "/" + i.contact_id)?.name || "")}<small><s>${esc(i.original)}</s></small><b>${esc(i.text)}</b></span></label>`).join("")}</div><button class="more" data-a="normLeave">${icon("eye-off-outline")}${this.tx("normLeave")}</button>` : "") + "</div>";
+      + (l.length ? `<div class="box"><label class="li"><input type="checkbox" class="all"><span class="t">${this.tx("normAll")}</span></label>${l.map((i, n) => `<label class="li"><input type="checkbox" class="one" data-i="${n}"${off.has(i.key) ? "" : " checked"}><span class="t">${esc(this.get(v.e + "/" + i.contact_id)?.name || "")}<small><s>${esc(i.original)}</s></small><b>${esc(i.text)}</b></span>${this._pen(this.get(v.e + "/" + i.contact_id))}</label>`).join("")}</div><button class="more" data-a="normLeave">${icon("eye-off-outline")}${this.tx("normLeave")}</button>` : "") + "</div>";
     const box = this.$pane.querySelector(".in"), all = box.querySelector(".all"), ones = [...box.querySelectorAll(".one")]; if (!all) return;
     const count = () => { const n = ones.filter((e) => e.checked).length; all.checked = n === ones.length; all.indeterminate = n > 0 && n < ones.length; const b = this.$pane.querySelector("[data-a=normApply]"); b.disabled = !n; b.firstChild.textContent = `${this.tx("normApply")} · ${n}`; box.querySelector("[data-a=normLeave]").hidden = !n; };
     box.onchange = (e) => { if (e.target === all) ones.forEach((o) => { o.checked = all.checked; }); ones.forEach((o) => off[o.checked ? "delete" : "add"](l[+o.dataset.i].key)); count(); }; count();
@@ -589,7 +592,7 @@ class ContactsPanel extends HTMLElement {
     v.seen = l.map((c) => c.updated);
     const newer = (d, i) => d.k === "photo" && v.s.sides[i].newer_photo;
     const line = (d, i, n) => `<label class="li"><input type="checkbox" checked data-s="${i}" data-n="${n}">${newer(d, i) ? this.avatar(l[i], 52) + icon("arrow-right") : ""}${d.k === "photo" ? this.avatar({ name: l[i].name, photo: d.v }, 52) : icon(I[d.k])}<span class="t">${esc(newer(d, i) ? this.tx("newPhotoOf", { who: this.who(v.s.sides[1 - i].entry_id) }) : d.k === "photo" ? this.tx("photoShort") : d.k === "birthday" ? this.date(d.v) : d.v.value ?? d.v)}${newer(d, i) ? `<small>${this.tx("replaces")}</small>` : ""}${d.v.type ? `<small>${esc(this.type(d.v.type))}</small>` : ""}</span></label>`;
-    this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("acTitle")}</h2>${l.map((c) => this.row(c, "").replace(/ data-a=""/, " tabindex=-1")).join("")}`
+    this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("acTitle")}</h2>${l.map((c) => `<div class="duo">${this.row(c, "openHere")}${this._pen(c)}</div>`).join("")}`
       + v.s.sides.map((x, i) => { const m = this._lack(x.missing); return m.length ? `<h2>${esc(this.tx(x.newer_photo ? "outdated" : "lacks", { who: this.who(x.entry_id) }))}</h2><div class="box">${m.map((d, n) => line(d, i, n)).join("")}</div>` : ""; }).join("")
       + l.filter((c) => !this.account(c.source.entry_id).can_edit).map((c) => `<p class="note">${esc(this.tx("notYours", { who: this.who(c.source.entry_id) }))}</p>`).join("") + this._choices(v, l) + `<div class="btns"><button class="btn p" data-a="copy"></button><button class="btn" data-a="close">${this.tx("cancel")}</button></div></div>`;
     const b = this.$pane.querySelector("[data-a=copy]"), num = () => { const n = this.$pane.querySelectorAll("input:checked:not([value=both])").length; b.textContent = this.tx(n === 1 ? "copy1" : "copyN", { n }); b.disabled = !n; };
@@ -640,6 +643,16 @@ class ContactsPanel extends HTMLElement {
     this._say(photo ? this.tx("taken", { who }) : this.tx("noPic"), photo ? 2600 : 6000); this._openSoon(entry_id + "/" + r.contact_id); this._suggest();
   }
   // Afterwards, or when something went wrong halfway: show what is still missing.
+  // Edit a contact from a list of suggestions, and come back to it afterwards
+  _pen(c) { return c && this.account(c.source.entry_id).can_edit ? `<button class="ib" data-a="editHere" data-k="${esc(keyOf(c))}" aria-label="${esc(this.tx("edit") + ": " + c.name)}">${icon("pencil-outline")}</button>` : ""; }
+  // What was suggested may have changed meanwhile, so ask again.
+  async _return(to) {
+    await new Promise((ok) => setTimeout(ok, 60)); await this._suggest();
+    if (to.n === "norm") return this._go({ ...to, web: null });
+    const ids = (g) => g.sides.map((x) => x.contact_id).sort().join("|"), s = this.sug.accounts.find((g) => ids(g) === ids(to.s));
+    if (s) return this._go({ n: "sync", s, back: to.back });
+    this._say(this.tx("alreadySame")); this._go({ n: "tidy" });
+  }
   async _again() { await this._suggest(); this._go({ n: "tidy" }); }
   async _compare(entry, ids, back) {
     const r = await this._ws("merge_preview", { entry_id: entry, ids }); if (!r) return;
@@ -701,6 +714,8 @@ class ContactsPanel extends HTMLElement {
       case "openBack": return this._go({ n: "contact", k: d.k, back: { n: "tidy" } });
       case "close": return this._close();
       case "add": return this._dirty ? null : this._go({ n: "edit" });
+      case "openHere": return this._go({ n: "contact", k: d.k, back: v });
+      case "editHere": return this._go({ n: "edit", k: d.k, back: v });
       case "edit": return this._go({ n: "edit", k: v.k, back: v });
       case "save": return this._save();
       case "twin": return this._go({ n: "contact", k: d.k, back: v.back });
