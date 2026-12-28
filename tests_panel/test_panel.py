@@ -844,3 +844,40 @@ def test_relationship_without_the_second_first_name(page):
     page.locator("[data-a=openRel]").click()
     expect(page.locator(".pane h1")).to_have_text("Josephine Frieda Muster")
     expect(page.locator("[data-a=openRel]")).to_contain_text("Jacomo Muster")
+
+
+def test_address_suggestions_in_the_town_fields(page):
+    page.evaluate(FAMILY)
+    row(page, "Erika").click()
+    page.locator("[data-a=edit]").click()
+    city = page.locator("[data-p=city]")
+    city.fill("sta")
+    hint = page.locator(".town .hint")
+    # A town that somebody else lives in, and the whole address from the online search
+    expect(hint).to_have_text(["98765 Stadt", "Neuer Ring 711111 Anderswo"])
+    assert last(page, "address_search")["query"] == "Alter Weg 1, 12345 sta"
+    hint.first.click()
+    expect(city).to_have_value("Stadt")
+    expect(page.locator("[data-p=postal_code]")).to_have_value("98765")
+    # The street stays.
+    expect(page.locator("[data-p=street]")).to_have_value("Alter Weg 1")
+    page.locator("[data-p=postal_code]").fill("5432")
+    expect(hint.first).to_have_text("54321 Dorf")
+
+
+def test_address_suggestions_while_synchronizing(page):
+    page.evaluate(SYNC, {})
+    page.evaluate(
+        """() => {
+      window.contacts.push(contact(9, "a", "Nina", "Muster", { addresses: [{ value: "Neuer Ring 5, 98765 Stadt", type: "home", street: "Neuer Ring 5", postal_code: "98765", city: "Stadt" }] }));
+      window.online = []; push();
+    }"""
+    )
+    page.locator(".det").nth(2).locator("[data-a=redo]").click()
+    page.locator("[data-p=street]").fill("neuer")
+    page.locator(".st .hint").filter(has_text="Nina Muster").click()
+    expect(page.locator("[data-p=city]")).to_have_value("Stadt")
+    page.locator("[data-a=copy]").click()
+    expect(page.locator(".toast")).to_have_text("Saved")
+    for call in saves(page).values():
+        assert call["changes"]["addresses"][0]["street"] == "Neuer Ring 5"

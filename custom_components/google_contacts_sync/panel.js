@@ -94,7 +94,7 @@ const CSS = `
 .pickadr{border:1px solid var(--line);border-radius:14px;margin-bottom:8px}.pickadr:has(:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}.dlg .li.keepadr{border:0;padding:4px 16px}
 .origin{display:flex;align-items:center;justify-content:center;gap:11px;margin:30px 0 0;padding-top:20px;border-top:1px solid var(--line);font-size:13px;line-height:18px;color:var(--mute);overflow-wrap:anywhere}.origin .src .av{--s:26px}
 .row .wrap{white-space:normal}
-.co .hints,.st .hints{margin-top:8px}.st .hint{--mdc-icon-size:20px}.hints .src2{display:flex;align-items:center;gap:10px;margin:6px 4px 10px;font-size:13px;color:var(--mute)}.li.open{padding-right:6px}.li.open .ib+.ib{margin-left:-10px}.norm s{color:var(--mute);overflow-wrap:anywhere}.norm .t b{white-space:normal;overflow-wrap:anywhere;margin-top:3px}
+.co .hints,.st .hints{margin-top:8px}.town .hints{margin:0 0 10px}.st .hint,.town .hint{--mdc-icon-size:20px}.hints .src2{display:flex;align-items:center;gap:10px;margin:6px 4px 10px;font-size:13px;color:var(--mute)}.li.open{padding-right:6px}.li.open .ib+.ib{margin-left:-10px}.norm s{color:var(--mute);overflow-wrap:anywhere}.norm .t b{white-space:normal;overflow-wrap:anywhere;margin-top:3px}
 .co .hint{--mdc-icon-size:20px}
 .twins{display:flex;gap:8px;margin-top:12px}
 .adr{border:1px solid var(--line);border-radius:16px;padding:14px 14px 4px;margin-bottom:10px}.adr .f{margin-bottom:10px}.plz{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px}.plz.r{grid-template-columns:minmax(0,1fr) 130px}.warn{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:13px;line-height:18px;color:var(--warning-color,#e0a458);--mdc-icon-size:18px}.age{min-height:20px;margin:-6px 0 6px 4px;font-size:13px;color:var(--mute)}
@@ -395,7 +395,7 @@ class ContactsPanel extends HTMLElement {
   }
   _addr(v = { type: "home" }) {
     const f = (n, more = "") => `<label class="f"><span>${this.tx(n)}</span><input data-p="${n}" value="${esc(v[n] || "")}" autocomplete="off" ${more}></label>`, known = ["", ...TYPES.addresses], all = known.includes(v.type || "") ? known : [...known, v.type];
-    return `<div class="adr" data-v="addresses" data-o="${esc(v.value || "")}">${v.not_found ? `<p class="warn">${icon("map-marker-alert-outline")}${this.tx("notFound")}</p>` : ""}<div class="f st"><input data-p="street" value="${esc(v.street || "")}" autocomplete="off" aria-label="${this.tx("street")}" placeholder="${this.tx("adrFind")}"><div class="hints"></div></div>${f("extended")}<div class="plz">${f("postal_code", 'inputmode="numeric"')}${f("city")}</div><div class="plz r">${f("country")}<label class="f"><span>${this.tx("labels")}</span><select data-p="type">${all.map((t) => `<option value="${esc(t)}"${t === (v.type || "") ? " selected" : ""}>${esc(t ? this.type(t) : this.tx("noType"))}</option>`).join("")}</select></label></div><button class="more" data-a="dropVal">${icon("trash-can-outline")}${this.tx("remove")}</button></div>`;
+    return `<div class="adr" data-v="addresses" data-o="${esc(v.value || "")}">${v.not_found ? `<p class="warn">${icon("map-marker-alert-outline")}${this.tx("notFound")}</p>` : ""}<div class="f st"><input data-p="street" value="${esc(v.street || "")}" autocomplete="off" aria-label="${this.tx("street")}" placeholder="${this.tx("adrFind")}"><div class="hints"></div></div>${f("extended")}<div class="town"><div class="plz">${f("postal_code", 'inputmode="numeric"')}${f("city")}</div><div class="hints"></div></div><div class="plz r">${f("country")}<label class="f"><span>${this.tx("labels")}</span><select data-p="type">${all.map((t) => `<option value="${esc(t)}"${t === (v.type || "") ? " selected" : ""}>${esc(t ? this.type(t) : this.tx("noType"))}</option>`).join("")}</select></label></div><button class="more" data-a="dropVal">${icon("trash-can-outline")}${this.tx("remove")}</button></div>`;
   }
   _val(k, v = { value: "", type: { phones: "mobile", links: "profile", relations: "spouse" }[k] || "home" }) {
     if (k === "ibans") return `<div class="val one" data-v="ibans"><input value="${esc(grouped(typeof v === "string" ? v : ""))}" aria-label="IBAN" placeholder="DE00 0000 0000 0000 0000 00" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="ib" data-a="dropVal" aria-label="${this.tx("remove")}">${icon("close")}</button></div>`;
@@ -419,49 +419,66 @@ class ContactsPanel extends HTMLElement {
       <span class="lab">${this.tx("birthday")}</span>${this._bdayFields(b)}<p class="age"></p><button class="more" data-a="noBday">${icon("close")}${this.tx("noBirthday")}</button>
       <label class="f"><span>${this.tx("aliases")}</span><input name="aliases" value="${esc((c.aliases || []).join(", "))}" autocomplete="off" aria-describedby="ah"></label><p class="note" id="ah">${this.tx("aliasHint")}</p><span class="lab">${this.tx("company")}</span><div class="f co"><input name="company" value="${esc(c.company || "")}" autocomplete="off" aria-label="${this.tx("company")}"><div class="hints"></div></div>${f("job_title")}<label class="f"><span>${this.tx("note")}</span><textarea name="note">${esc(c.note || "")}</textarea></label></div>`;
     const box = this.$pane.querySelector(".in"), age = () => { const d = this._bday(), e = box.querySelector(".age"); e.textContent = d ? this.date(d) : d === "" ? "" : this.tx("noYear"); box.querySelector("[data-a=noBday]").hidden = d === ""; };
+    this._assist(box); box.addEventListener("input", (e) => { this._dirty = true; if (/^b[dmy]$/.test(e.target.name)) age(); }); age();
+  }
+  // Suggestions below the fields for relationships, companies and addresses, wherever these can be entered
+  _assist(box) {
+    const at = (e) => e.target.closest?.("[data-v=relations],.co,.st,.town"), into = (r) => r.querySelector("input");
     box.addEventListener("focusin", (e) => {
-      const r = e.target.closest("[data-v=relations],.co,.st"); if (r) { if (e.target.tagName === "INPUT") this._hints(r); } else box.querySelectorAll(".hints").forEach((h) => { h.innerHTML = ""; });
+      const r = at(e); if (r) { if (e.target.tagName === "INPUT" && !e.target.readOnly) this._hints(r, e.target); } else this._closeHints();
     });
-    box.onkeydown = (e) => {
-      const r = e.target.closest("[data-v=relations],.co,.st"), l = r ? [...r.querySelectorAll(".hint")] : []; if (!l.length) return;
+    box.addEventListener("keydown", (e) => {
+      const r = at(e), l = r ? [...r.querySelectorAll(".hint")] : []; if (!l.length) return;
       if (e.key === "Escape") { r.querySelector(".hints").innerHTML = ""; return; }
       if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); return l[0].click(); }
       const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step || e.target.tagName === "SELECT") return;
-      e.preventDefault(); const n = l.indexOf(e.target.closest(".hint")) + step; (l[n] || (n < 0 ? r.children[0] : l[l.length - 1])).focus();
-    };
-    box.oninput = (e) => { this._dirty = true; const a = e.target.closest(".adr"); if (a) a.dataset.x = 1; if (e.target.closest(".st")) e.target.parentElement.dataset.typed = e.target.value.trim(); const r = e.target.closest("[data-v=relations],.co,.st"); if (r && e.target.tagName === "INPUT") this._hints(r); if (/^b[dmy]$/.test(e.target.name)) age(); }; age();
+      e.preventDefault(); const n = l.indexOf(e.target.closest(".hint")) + step; (l[n] || (n < 0 ? into(r) : l[l.length - 1])).focus();
+    });
+    box.addEventListener("input", (e) => {
+      const a = e.target.closest(".adr"), r = at(e); if (a) a.dataset.x = 1; if (!r || e.target.tagName !== "INPUT" || e.target.readOnly) return;
+      if (r.matches(".st,.town")) r.dataset.typed = 1; this._hints(r, e.target);
+    });
   }
   // Suggest contacts by name, address or phone number. While the field is empty: people who share the family name, address or number.
   _line(a) { return [a.street, a.extended, [a.postal_code, a.city].filter(Boolean).join(" "), a.country].filter(Boolean).join(", "); }
   // Addresses of other contacts at once, and a moment later those from the online search
-  _places(row) {
-    const input = row.children[0], text = input.value.trim(), words = fold(text).split(/[\s,]+/).filter(Boolean), box = row.querySelector(".hints"), v = this.view, own = v.k ? [v.k, ...this.others(v.c).map(keyOf)] : [], found = [];
-    const family = fold(this.$pane.querySelector("[name=family_name]").value.trim()), kin = new Set([...this.$pane.querySelectorAll("[data-v=relations] input")].map((e) => this.named(e.value.trim(), v.c.source?.entry_id)).filter(Boolean).map(keyOf));
-    for (const x of this.contacts) for (const a of x.addresses) {
+  _places(row, field) {
+    const adr = row.closest(".adr"), get = (k) => adr.querySelector(`[data-p=${k}]`).value.trim(), town = row.matches(".town"), box = row.querySelector(".hints"), v = this.view;
+    const text = town ? [get("street"), [get("postal_code"), get("city")].filter(Boolean).join(" ")].filter(Boolean).join(", ") : get("street"), words = fold(text).split(/[\s,]+/).filter(Boolean), found = [];
+    // Whose address this is: the contact being edited, or both of those being compared
+    const mine = v.n === "sync" ? v.s.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id)).filter(Boolean) : v.k ? [v.c, ...this.others(v.c)] : [], own = mine.map(keyOf);
+    const family = fold((this.$pane.querySelector("[name=family_name]")?.value ?? mine[0]?.family_name ?? "").trim());
+    const kin = new Set((v.n === "sync" ? mine.flatMap((c) => this.related(c).map((r) => r.o)) : [...this.$pane.querySelectorAll("[data-v=relations] input")].map((e) => this.named(e.value.trim(), v.c.source?.entry_id))).filter(Boolean).map(keyOf));
+    if (town) {
+      // Towns from other contacts, by what is typed into this field
+      const t = fold(field.value.trim()), by = new Map();
+      if (t) for (const x of this.contacts) for (const a of x.addresses) if (a.postal_code && a.city && fold(a[field.dataset.p]).startsWith(t) && (fold(a.postal_code) !== fold(get("postal_code")) || fold(a.city) !== fold(get("city")))) { const k = fold(a.postal_code + a.city), o = by.get(k) || { a: { postal_code: a.postal_code, city: a.city }, n: 0 }; o.n++; by.set(k, o); }
+      found.push(...[...by.values()].sort((x, y) => y.n - x.n || x.a.city.localeCompare(y.a.city)));
+    } else for (const x of this.contacts) for (const a of x.addresses) {
       if (!a.street || !a.city || own.includes(keyOf(x))) continue;
       const near = (kin.has(keyOf(x)) ? 2 : 0) + (family && fold(x.family_name || "") === family ? 1 : 0), have = fold(a.value).split(/[\s,]+/);
       if (words.length ? !words.every((w) => have.some((h) => h.startsWith(w))) : !near) continue;
       const same = found.find((f) => this._sameAddress(f.a, a)); if (same) { same.near = Math.max(same.near, near); if (!same.who.includes(x.name)) same.who.push(x.name); if (a.postal_code && !same.a.postal_code) same.a = a; } else found.push({ a, near, who: [x.name] });
     }
-    const local = found.filter((f) => ["street", "postal_code", "city"].some((k) => fold(f.a[k]) !== fold(row.closest(".adr").querySelector(`[data-p=${k}]`).value.trim()))).sort((x, y) => y.near - x.near || y.who.length - x.who.length).slice(0, 4);
+    const local = town ? found.slice(0, 4) : found.filter((f) => ["street", "postal_code", "city"].some((k) => fold(f.a[k]) !== fold(get(k)))).sort((x, y) => y.near - x.near || y.who.length - x.who.length).slice(0, 4);
     const hint = (a, small, ic) => `<button class="hint" data-a="place" data-n="${esc(JSON.stringify({ street: a.street, extended: a.extended || "", postal_code: a.postal_code, city: a.city, country: a.country, abroad: a.abroad ?? true }))}">${icon(ic)}<span class="t"><b>${esc(a.street)}</b><small>${esc([a.postal_code, a.city, a.abroad ? a.country : ""].filter(Boolean).join(" "))}</small>${small ? `<small>${esc(small)}</small>` : ""}</span></button>`;
-    const mine = local.map((f) => hint({ ...f.a, abroad: undefined }, f.who.slice(0, 2).join(", ") + (f.who.length > 2 ? " " + this.tx("more", { n: f.who.length - 2 }) : ""), "account-outline")).join("");
-    clearTimeout(this._typing); const run = (this._run = (this._run || 0) + 1), entry = v.k ? v.c.source.entry_id : this.$pane.querySelector("[name=entry]")?.value || this.accounts.find((a) => a.can_edit)?.entry_id;
+    const near = town ? local.map((f) => `<button class="hint" data-a="place" data-n="${esc(JSON.stringify(f.a))}">${icon("map-marker-outline")}<span class="t"><b>${esc(f.a.postal_code + " " + f.a.city)}</b></span></button>`).join("") : local.map((f) => hint({ ...f.a, abroad: undefined }, f.who.slice(0, 2).join(", ") + (f.who.length > 2 ? " " + this.tx("more", { n: f.who.length - 2 }) : ""), "account-outline")).join("");
+    clearTimeout(this._typing); const run = (this._run = (this._run || 0) + 1), entry = v.n === "sync" ? v.s.sides.map((x) => x.entry_id).find((id) => this.account(id)?.can_edit && this.account(id).address_search) : v.k ? v.c.source.entry_id : this.$pane.querySelector("[name=entry]")?.value || this.accounts.find((a) => a.can_edit)?.entry_id;
     // Only for what was typed just now, not for merely touching the field
-    const online = text.length > 3 && row.dataset.typed === text && this.account(entry)?.address_search, show = (more) => { if (run === this._run && box.isConnected) box.innerHTML = mine + more; };
+    const online = text.length > 3 && row.dataset.typed && (!town || (get("street") && (get("city").length > 1 || get("postal_code").length > 3))) && this.account(entry)?.address_search, show = (more) => { const a = this.shadowRoot.activeElement; if (run === this._run && box.isConnected && (!a || row.contains(a))) box.innerHTML = near + more; };
     show(online ? `<div class="src2" role="status"><span class="spin"></span>${this.tx("adrOnline")}</div>` : "");
     if (online) this._typing = setTimeout(async () => {
       let l; try { l = await this._h.callWS({ type: D + "/address_search", entry_id: entry, query: text }); } catch (e) { return show(`<p class="src2">${this.tx("adrOff")}</p>`); }
-      l = l.filter((a) => !local.some((f) => this._sameAddress(f.a, { value: this._line({ ...a, country: "" }) })));
+      l = l.filter((a) => town || !local.some((f) => this._sameAddress(f.a, { value: this._line({ ...a, country: "" }) })));
       show(l.length ? l.map((a) => hint(a, "", "map-marker-outline")).join("") + `<p class="src2">© ${this.tx("adrSrc")}</p>` : "");
     }, 450);
   }
   _place(el) {
     const r = el.closest(".adr"), a = JSON.parse(el.dataset.n), set = (k, x) => { r.querySelector(`[data-p=${k}]`).value = x; };
-    for (const k of ["street", "extended", "postal_code", "city"]) set(k, a[k] || (k === "extended" ? r.querySelector("[data-p=extended]").value : ""));
+    for (const k of ["street", "extended", "postal_code", "city"]) if (k in a) set(k, a[k] || (k === "extended" ? r.querySelector("[data-p=extended]").value : ""));
     // The own country only where one was written before
     if (a.abroad || r.querySelector("[data-p=country]").value.trim()) set("country", a.country || "");
-    clearTimeout(this._typing); this._run++; r.dataset.x = 1; this._dirty = true; r.querySelector(".hints").innerHTML = ""; r.querySelector("[data-p=extended]").focus({ preventScroll: true });
+    clearTimeout(this._typing); this._run++; r.dataset.x = 1; this._dirty = true; r.querySelectorAll(".hints").forEach((h) => { h.innerHTML = ""; }); r.querySelectorAll(".st,.town").forEach((h) => { delete h.dataset.typed; }); r.querySelector("[data-p=extended]").focus({ preventScroll: true });
   }
   // Companies that other contacts already have, the most common ones first, so that each is spelled one way
   _companies(row) {
@@ -471,10 +488,15 @@ class ContactsPanel extends HTMLElement {
     const l = [...found].filter(([k]) => k !== text && (!text || starts(k))).sort(([a, x], [b, y]) => (text ? starts(b) - starts(a) : 0) || y.who.size - x.who.size || a.localeCompare(b)).slice(0, 5);
     row.querySelector(".hints").innerHTML = l.map(([, f]) => `<button class="hint" data-a="company" data-n="${esc(f.name)}">${icon("domain")}<span class="t"><b>${esc(f.name)}</b><small>${esc(this.tx(f.who.size === 1 ? "person1" : "personN", { n: f.who.size }))}</small></span></button>`).join("");
   }
-  _hints(row) {
-    this.$pane.querySelectorAll(".hints").forEach((h) => { if (h.parentElement !== row) h.innerHTML = ""; });
+  // Close the lists of fields that are no longer in use. A moment later, or what was tapped would move away under the finger.
+  _closeHints() {
+    clearTimeout(this._closing);
+    this._closing = setTimeout(() => { const a = this.shadowRoot.activeElement; this.$pane.querySelectorAll(".hints").forEach((h) => { if (!h.parentElement.contains(a)) h.innerHTML = ""; }); }, 250);
+  }
+  _hints(row, field) {
+    this._closeHints();
     if (row.matches(".co")) return this._companies(row);
-    if (row.matches(".st")) return this._places(row);
+    if (row.matches(".st,.town")) return this._places(row, field);
     const v = this.view, c = v.c, text = row.children[0].value.trim(), words = fold(text).split(/\s+/).filter(Boolean), num = /\p{L}/u.test(text) ? "" : digits(text), entry = c.source?.entry_id;
     const taken = new Set([...this.$pane.querySelectorAll("[data-v=relations]")].filter((r) => r !== row).map((r) => fold(r.children[0].value.trim())));
     const family = fold(this.$pane.querySelector("[name=family_name]").value.trim()), homes = new Set((c.addresses || []).map((a) => fold(a.value))), nums = new Set(c.phones.map((x) => digits(x.value).slice(-7)).filter((x) => x.length === 7));
@@ -688,7 +710,7 @@ class ContactsPanel extends HTMLElement {
       const own = this.$pane.querySelectorAll(".det.gone, .det.anew, input[value=new]:checked, input[value=drop]:checked").length, n = own + this.$pane.querySelectorAll("input:checked:not([value=both]):not([value=new]):not([value=drop])").length;
       b.textContent = this.tx(own ? (n === 1 ? "apply1" : "applyN") : n === 1 ? "copy1" : "copyN", { n }); b.disabled = !n;
     };
-    this.$pane.querySelector(".in").onchange = num; num();
+    this.$pane.querySelector(".in").onchange = num; num(); this._assist(this.$pane.querySelector(".in"));
   }
   // Where a contact has what the other one lacks: its place in the list, 0 for a single detail, or -1
   _where(y, x, { k, v }) {
