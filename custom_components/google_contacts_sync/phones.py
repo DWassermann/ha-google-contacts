@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from typing import Any
 
 # Countries whose numbers start with a 0 at home that is dropped after the country code
@@ -38,10 +39,12 @@ def _area(number: str) -> int | None:
 
 def tidy(phone: str, country: str | None) -> str:
     """Return a number with its country code, or as it is if that is not certain."""
-    text = " ".join(phone.split())
+    # Copied numbers can hold invisible marks for the writing direction, or a comma.
+    text = "".join(c for c in phone if unicodedata.category(c) != "Cf")
+    text = " ".join(text.split()).rstrip(" ,;")
     if not re.fullmatch(r"(\+|00)?[\d\s()/.\-–]+", text):
         return phone
-    international = re.sub(r"^00", "+", text)
+    international = re.sub(r"^00\s*", "+", text)
     digits = re.sub(r"\D", "", international.replace("(0)", ""))
     home = _CODES.get(country or "")
     if international.startswith("+"):
