@@ -299,8 +299,8 @@ def test_different_contacts_are_two_entries(page):
     expect(page.locator(".rows .row")).to_have_count(2)
     page.locator("[data-a=tidy]").click()
     page.locator("[data-a=sync]").click()
-    # Jane's own spelling is the first choice, and leaving both is possible.
-    expect(page.locator("input[type=radio]")).to_have_count(3)
+    # Jane's own spelling is the first choice. Leaving both or a new one is possible.
+    expect(page.locator("input[type=radio]")).to_have_count(4)
     expect(page.locator("input[type=radio]").first).to_be_checked()
     page.evaluate("() => { window.identical = window.same; window.pairs = []; }")
     page.locator("[data-a=copy]").click()
@@ -601,3 +601,232 @@ def test_search_in_tidy_up(page):
     find.fill("nobody")
     expect(page.locator(".zero")).to_be_visible()
     expect(page.locator(".pane h2:visible")).to_have_text(["Tidy up"])
+
+
+SYNC = """(more) => {
+  const P = document.querySelector("google-contacts-sync-panel"), side = (n, e, missing = {}) => ({ entry_id: e, contact_id: "people/c" + n, missing, newer_photo: false });
+  window.accounts[1].can_edit = more.can ?? true;
+  const wrong = { value: "030 111", type: "home" }, old = { value: "030 222", type: "work" }, keep = { value: "030 333", type: "main" };
+  const adr = { value: "Weg 1, 12345 Ort", type: "home", street: "Weg 1", postal_code: "12345", city: "Ort" };
+  window.contacts = [
+    contact(1, "a", "Max", "Muster", { phones: [wrong, keep, old], company: "Alt", addresses: [adr], relations: [{ value: "Steffi", type: "friend" }] }),
+    contact(2, "b", "Max", "Muster", { phones: [keep], company: "Neu", emails: [{ value: "x@example.com", type: "home" }] }),
+    contact(3, "a", "Steffi", ""), contact(4, "b", "Stephanie", ""),
+  ];
+  window.same = [[side(3, "a"), side(4, "b")]];
+  push();
+  setTimeout(() => P._suggest().then(() => P._go({ n: "sync", back: { n: "tidy" }, s: { differs: { company: ["Alt", "Neu"] }, sides: [side(1, "a"), side(2, "b", { phones: [wrong, old], addresses: [adr], relations: [{ value: "Stephanie", type: "friend" }] })] } })), 50);
+}"""
+
+
+def saves(page):
+    calls = page.evaluate("window.calls.filter((c) => c.type.endsWith('/save'))")
+    return {c["contact_id"]: c for c in calls}
+
+
+def test_remove_and_set_anew_while_synchronizing(page):
+    page.evaluate(SYNC, {})
+    rows = page.locator(".det")
+    expect(rows).to_have_count(4)
+    rows.nth(0).locator("[data-a=drop]").click()
+    expect(rows.nth(0)).to_contain_text("Will be removed for Jane")
+    rows.nth(1).locator("[data-a=redo]").click()
+    rows.nth(1).locator(".redo input").fill("")
+    page.locator("[data-a=copy]").click()
+    # Nothing is written with an empty entry.
+    expect(page.locator(".toast")).to_contain_text("Please fill in")
+    assert saves(page) == {}
+    rows.nth(1).locator(".redo input").fill("030 999")
+    rows.nth(2).locator("[data-a=redo]").click()
+    rows.nth(2).locator("[data-p=street]").fill("Weg 2")
+    rows.nth(3).locator("[data-a=redo]").click()
+    rows.nth(3).locator(".redo select").select_option("partner")
+    page.locator("input[name=dif-company][value=new]").check()
+    page.locator(".redo[data-new=company] input").fill("Ganz neu")
+    expect(page.locator("[data-a=copy]")).to_have_text("Apply 5 changes")
+    page.locator("[data-a=copy]").click()
+    expect(page.locator(".toast")).to_have_text("Saved")
+    one, two = saves(page)["people/c1"], saves(page)["people/c2"]
+    assert one["backup"] is two["backup"] is True
+    assert one["changes"]["phones"] == [
+        {"value": "030 333", "type": "main"},
+        {"value": "030 999", "type": "work"},
+    ]
+    assert two["changes"]["phones"] == one["changes"]["phones"]
+    assert one["changes"]["addresses"][0]["street"] == "Weg 2"
+    assert one["changes"]["addresses"][0]["original"] == "Weg 1, 12345 Ort"
+    assert "original" not in two["changes"]["addresses"][0]
+    assert one["changes"]["relations"] == [{"value": "Steffi", "type": "partner"}]
+    assert two["changes"]["relations"] == [{"value": "Stephanie", "type": "partner"}]
+    assert one["changes"]["company"] == two["changes"]["company"] == "Ganz neu"
+    assert "emails" not in two["changes"]
+
+
+def test_remove_for_both_and_change_of_mind(page):
+    page.evaluate(SYNC, {})
+    rows = page.locator(".det")
+    # Tapping again takes it back.
+    rows.nth(0).locator("[data-a=drop]").click()
+    rows.nth(0).locator("[data-a=drop]").click()
+    expect(rows.nth(0).locator("input")).to_be_checked()
+    rows.nth(3).locator("[data-a=drop]").click()
+    for i in (1, 2):
+        rows.nth(i).locator("input").uncheck()
+    page.locator("input[name=dif-company][value=drop]").check()
+    page.locator("[data-a=copy]").click()
+    expect(page.locator(".toast")).to_have_text("Saved")
+    assert saves(page)["people/c1"]["changes"] == {"company": "", "relations": []}
+    assert saves(page)["people/c2"]["changes"] == {
+        "company": "",
+        "phones": [
+            {"value": "030 333", "type": "main"},
+            {"value": "030 111", "type": "home"},
+        ],
+    }
+
+
+def test_removing_needs_both_accounts(page):
+    page.evaluate(SYNC, {"can": False})
+    expect(page.locator("input[name=dif-company]").first).to_be_visible()
+    assert page.locator("input[value=drop], input[value=new]").count() == 0
+
+
+BARTHS = """(type) => {
+  const adr = { value: "Weg 9, 12345 Ort", type, street: "Weg 9", extended: "", postal_code: "12345", city: "Ort", country: "", latitude: 1, longitude: 2 };
+  window.contacts = [
+    contact(1, "a", "Simon", "Muster", { addresses: [adr], relations: [{ value: "Anita Muster", type: "spouse" }, { value: "Conny Muster", type: "sister" }, { value: "Jacomo Muster", type: "child" }] }),
+    contact(2, "a", "Anita", "Muster"), contact(3, "a", "Jacomo", "Muster"),
+    contact(4, "a", "Conny", "Muster", { addresses: [{ ...adr, value: "Ring 1, 54321 Dorf", street: "Ring 1", type: "home" }] }),
+  ];
+  push();
+}"""
+
+
+def test_pass_on_an_address(page):
+    page.evaluate(BARTHS, "home")
+    row(page, "Simon").click()
+    expect(page.locator(".card")).to_contain_text(
+        "Missing for Anita Muster, Jacomo Muster"
+    )
+    page.locator("[data-a=share]").click()
+    boxes = page.locator(".dlg .pickadr input")
+    expect(boxes).to_have_count(3)
+    # The partner and the children, but not the sister, who lives elsewhere
+    assert [boxes.nth(i).is_checked() for i in range(3)] == [True, True, False]
+    page.locator("[data-a=move]").click()
+    expect(page.locator(".dlg")).to_have_count(0)
+    assert set(saves(page)) == {"people/c2", "people/c3"}
+    for call in saves(page).values():
+        [address] = call["changes"]["addresses"]
+        assert (address["street"], address["type"]) == ("Weg 9", "home")
+        assert "latitude" not in address
+
+
+def test_take_over_an_address_labelled_work(page):
+    page.evaluate(BARTHS, "work")
+    row(page, "Jacomo").click()
+    button = page.locator("[data-a=share]")
+    expect(button).to_contain_text("Use Simon Muster")
+    expect(page.locator(".card")).to_have_count(0)
+    button.click()
+    checked = page.locator(".dlg .pickadr:has(:checked)")
+    # Only for the one whose page this is. The others can be ticked.
+    expect(checked).to_have_count(1)
+    expect(checked).to_contain_text("Jacomo")
+    page.locator(".dlg .pickadr").filter(has_text="Anita").click()
+    page.locator("[data-a=move]").click()
+    expect(page.locator(".dlg")).to_have_count(0)
+    assert set(saves(page)) == {"people/c2", "people/c3"}
+
+
+def test_order_of_relationships(page):
+    page.evaluate(
+        """() => {
+      const r = (value, type) => ({ value, type });
+      window.contacts = [contact(1, "a", "Simon", "Muster", { relations: [r("Bea", "friend"), r("Zoe", "child"), r("Conny", "sister"), r("Änne", "child"), r("Oma", "mother"), r("Ben", "child"), r("Anita", "spouse")] })];
+      push();
+    }"""
+    )
+    row(page, "Simon").click()
+    order = ["Anita", "Änne", "Ben", "Zoe", "Oma", "Conny", "Bea"]
+    names = page.locator(".pane .li .t").all_inner_texts()
+    assert [n.split("\n")[0] for n in names] == order
+    page.locator("[data-a=edit]").click()
+    inputs = page.locator("[data-v=relations] input")
+    assert [inputs.nth(i).input_value() for i in range(7)] == order
+    # The order alone is no change.
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".pane h1")).to_have_text("Simon Muster")
+    assert last(page, "save") is None
+
+
+def test_addresses_that_cannot_be_completed(page):
+    page.evaluate(
+        """() => {
+      window.addresses = [{ entry_id: "a", items: [], incomplete: 1, open: [{ contact_id: "people/c1", original: "Weg 26, Ort", key: "k1" }] }];
+      window.completed = [];
+      document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    page.locator("[data-a=norm]").click()
+    pane = page.locator(".pane")
+    # The page says which one it is, not that everything is fine.
+    expect(pane).to_contain_text("Weg 26, Ort")
+    expect(pane).not_to_contain_text("All addresses are tidy")
+    page.locator("[data-a=normWeb]").click()
+    expect(page.locator(".toast")).to_contain_text("Nothing definite")
+    expect(pane).to_contain_text("Erika Muster")
+    page.locator(".open [data-a=editHere]").click()
+    expect(page.locator("[name=given_name]")).to_have_value("Erika")
+    page.locator("[data-a=close]").click()
+    page.locator("[data-a=openLeave]").click()
+    page.wait_for_timeout(100)
+    assert last(page, "address_ignore")["keys"] == ["k1"]
+
+
+def test_add_the_missing_side_of_relationships(page):
+    page.evaluate(
+        """() => {
+      window.kin = [{ entry_id: "a", items: [{ contact_id: "people/c1", seen: "t1", key: "k1", original: "Max Beispiel", text: "Max Beispiel", relation: "mother" }] }];
+      document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    expect(page.locator(".pane")).to_contain_text("1 relationship can be updated")
+    page.locator("[data-a=norm]").click()
+    expect(page.locator(".norm")).to_contain_text("Mother: Max Beispiel")
+    page.locator("[data-a=normApply]").click()
+    expect(page.locator(".toast")).to_contain_text("1 contacts changed")
+    assert last(page, "address_apply")["items"][0]["relation"] == "mother"
+
+
+def test_known_relationships_while_editing(page):
+    page.evaluate(
+        """() => {
+      const r = (value, type) => ({ value, type });
+      window.contacts = [
+        contact(1, "a", "Anton", "Muster", { relations: [r("Berta Muster", "sibling"), r("Oma Muster", "parent")] }),
+        contact(2, "a", "Berta", "Muster"),
+        contact(3, "a", "Clara", "Muster", { relations: [r("Oma Muster", "parent")] }),
+        contact(4, "a", "Oma", "Muster"),
+      ];
+      push();
+    }"""
+    )
+    row(page, "Berta").click()
+    page.locator("[data-a=edit]").click()
+    also = page.locator("[data-a=addKin]")
+    expect(also).to_have_text(["Anton Muster (Sibling)"])
+    also.click()
+    expect(page.locator("[data-v=relations] input")).to_have_value("Anton Muster")
+    expect(page.locator(".also")).to_have_count(0)
+    # Neutral ones only
+    kinds = page.locator("[data-v=relations] option").all_inner_texts()
+    assert {"Parent", "Sibling"} <= set(kinds)
+    assert not {"Mother", "Father", "Brother", "Sister"} & set(kinds)
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".pane h1")).to_have_text("Berta Muster")
+    assert last(page, "save")["changes"] == {
+        "relations": [{"value": "Anton Muster", "type": "sibling"}]
+    }

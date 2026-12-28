@@ -326,19 +326,41 @@ def shown_values(person: dict[str, Any]) -> dict[str, list[str]]:
     return {
         "addresses": shown_addresses(saved.get("addresses", [])),
         "phoneNumbers": [v.get("value", "") for v in saved.get("phoneNumbers", [])],
+        "relations": [
+            f"{v.get('type', '')}:{v.get('person', '')}"
+            for v in saved.get("relations", [])
+        ],
     }
 
 
 def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str, Any]:
-    """Return addresses and numbers with some of them spelled differently."""
+    """Return addresses and numbers spelled differently, and added relationships."""
     saved = contents(person)
     phones = {i["original"]: i["phone"] for i in items if "phone" in i}
-    todo = {i["original"]: i for i in items if "phone" not in i}
+    todo = {i["original"]: i for i in items if "street" in i}
     body: dict[str, Any] = {}
     if any(v.get("value") in phones for v in saved.get("phoneNumbers", [])):
-        body["phoneNumbers"] = [
-            v | {"value": phones.get(v.get("value"), v.get("value"))}
-            for v in saved["phoneNumbers"]
+        numbers: dict[str, dict[str, Any]] = {}
+        body["phoneNumbers"] = []
+        for v in saved["phoneNumbers"]:
+            number = v | {"value": phones.get(v.get("value"), v.get("value"))}
+            if first := numbers.get(number["value"]):
+                # Once is enough, but keep the label if only this one has it.
+                if not first.get("type") and number.get("type"):
+                    first["type"] = number["type"]
+                continue
+            if number["value"] in phones.values():
+                numbers[number["value"]] = number
+            body["phoneNumbers"].append(number)
+    if kin := [i for i in items if "relation" in i]:
+        new = {(i["original"], i["was"]): i["relation"] for i in kin if "was" in i}
+        body["relations"] = [
+            v | {"type": new.get((v.get("person"), v.get("type")), v.get("type", ""))}
+            for v in saved.get("relations", [])
+        ] + [
+            {"person": i["original"], "type": i["relation"]}
+            for i in kin
+            if "was" not in i
         ]
     result, found = [], False
     for value in saved.get("addresses", []):

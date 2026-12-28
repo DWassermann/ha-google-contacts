@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 from typing import Any
 from uuid import uuid4
 
+from aiohttp import ClientError
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
+from .api import ApiError
 from .changes import (
     contents,
     difference,
@@ -27,6 +30,9 @@ from .const import DOMAIN, STORAGE_VERSION
 from .contact import parse, updated
 from .coordinator import ContactsConfigEntry, ContactsCoordinator
 from .matching import pair_key
+from .relations import mirrored
+
+_LOGGER = logging.getLogger(__name__)
 
 MAX_BACKUPS = 30
 MAX_MERGE = 8
@@ -153,6 +159,27 @@ class Writer:
                 person = await self._api.async_update(person, body)
             self._coordinator.async_apply({person["resourceName"]: person})
             return person["resourceName"]
+
+    async def async_mirror(
+        self, contact_id: str, before: dict[str, Any] | None
+    ) -> list[str]:
+        """Enter changed relationships on the other side. Return where that failed."""
+        contacts = self._coordinator.async_contacts()
+        after = next((c for c in contacts if c["id"] == contact_id), None)
+        if after is None:
+            return []
+        failed = []
+        for other, relations in await self._hass.async_add_executor_job(
+            mirrored, contacts, before, after
+        ):
+            try:
+                await self.async_save(
+                    other["id"], other["updated"], {"relations": relations}
+                )
+            except (ApiError, HomeAssistantError, ClientError) as err:
+                _LOGGER.debug("Relationship not entered on the other side: %s", err)
+                failed.append(other["name"])
+        return failed
 
     async def _async_backup(
         self, action: str, kept: dict[str, Any] | None, deleted: list[dict[str, Any]]
@@ -281,11 +308,21 @@ class Writer:
                 if updated(person) != chosen[0]["seen"] or not body:
                     self._coordinator.async_apply({contact_id: person})
                     continue
-                action = "phones" if "phone" in chosen[0] else "addresses"
+                action = next(
+                    (
+                        name
+                        for key, name in (
+                            ("phone", "phones"),
+                            ("relation", "relations"),
+                        )
+                        if key in chosen[0]
+                    ),
+                    "addresses",
+                )
                 backup = self._batch_backup(batch, action)
                 step = {
                     "id": contact_id,
-                    "before": {f: contents(person)[f] for f in body},
+                    "before": {f: contents(person).get(f, []) for f in body},
                     "after": None,
                 }
                 backup["people"].append(step)

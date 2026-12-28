@@ -20,6 +20,8 @@ _TITLES = {"dr", "prof", "dipl", "ing", "med", "mr", "mrs", "ms", "herr", "frau"
 MAX_SHARED = 6
 MAX_GROUP = 5
 SURE, LIKELY = 2, 1
+# Nothing but the same phone number, so perhaps a family with one number
+SAME_NUMBER = 0.5
 
 
 def name_words(name: str) -> frozenset[str]:
@@ -117,12 +119,28 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
 
 
 def _judge(
-    one: dict[str, Any], two: dict[str, Any], linked: Collection[str]
-) -> tuple[int, list[str]]:
-    """Compare two contacts, but believe the user who said that they are one person."""
+    one: dict[str, Any],
+    two: dict[str, Any],
+    linked: Collection[str],
+    *,
+    numbers: bool = False,
+) -> tuple[float, list[str]]:
+    """Compare two contacts, but believe the user who said that they are one person.
+
+    With numbers, the same phone number is enough, whatever else is different.
+    """
     if pair_key(one["id"], two["id"]) in linked:
         return SURE, ["chosen"]
-    return compare(one, two)
+    score, reasons = compare(one, two)
+    if not score and numbers and _shared_number(one, two):
+        return SAME_NUMBER, ["phone"]
+    return score, reasons
+
+
+def _shared_number(one: dict[str, Any], two: dict[str, Any]) -> bool:
+    return any(
+        same_phone(a["value"], b["value"]) for a in one["phones"] for b in two["phones"]
+    )
 
 
 def _candidates(
@@ -166,12 +184,19 @@ def duplicates(
         one, two = contacts[a], contacts[b]
         if pair_key(one["id"], two["id"]) in dismissed:
             continue
-        score, reasons = _judge(one, two, linked)
+        score, reasons = _judge(one, two, linked, numbers=True)
         if score:
             matches.append((score, one["id"], two["id"], reasons))
     # Surest first, so that a weak link never joins what a strong one keeps apart.
     for score, one, two, reasons in sorted(matches, key=lambda m: (-m[0], m[1], m[2])):
         found = [g for g in groups if one in g["ids"] or two in g["ids"]]
+        if score == SAME_NUMBER:
+            # Always listed, but on its own: it never adds anyone to a group, and has to
+            # wait until the group is dealt with.
+            if all(g["score"] == SAME_NUMBER for g in found):
+                pair = {"ids": sorted((one, two)), "score": score, "reasons": reasons}
+                groups.append(pair)
+            continue
         merged = {
             "ids": sorted({one, two, *(i for g in found for i in g["ids"])}),
             "score": min([score, *(g["score"] for g in found)]),
@@ -265,7 +290,8 @@ class Relations:
             for a, b in ((one, two), (two, one))
         }
 
-    def _find(self, contact: dict[str, Any], name: str) -> dict[str, Any] | None:
+    def find(self, contact: dict[str, Any], name: str) -> dict[str, Any] | None:
+        """Return who has that name in the contact's account, if it is only one."""
         found = self._names.get((contact["source"]["entry_id"], name_words(name)), {})
         return next(iter(found.values())) if len(found) == 1 else None
 
@@ -275,11 +301,11 @@ class Relations:
         """Return other's relationships that contact lacks."""
         have = {contact["id"]}
         for relation in contact["relations"]:
-            if known := self._find(contact, relation["value"]):
+            if known := self.find(contact, relation["value"]):
                 have.add(known["id"])
         result = []
         for relation in other["relations"]:
-            person = self._find(other, relation["value"])
+            person = self.find(other, relation["value"])
             twin = person and self._twins.get(
                 (person["id"], contact["source"]["entry_id"])
             )
@@ -423,7 +449,9 @@ def account_differences(
 ) -> list[dict[str, Any]]:
     """Return people in two accounts of which at least one lacks something."""
     result = []
-    relations = Relations(contacts, _same_pairs(contacts, dismissed, linked))
+    same = _same_pairs(contacts, dismissed, linked)
+    relations = Relations(contacts, same)
+    known = {c["id"] for people in same for c in people}
     for a, b in _candidates(contacts, linked):
         pair = sorted((contacts[a], contacts[b]), key=lambda c: c["id"])
         key = pair_key(pair[0]["id"], pair[1]["id"])
@@ -432,8 +460,9 @@ def account_differences(
             or key in dismissed
         ):
             continue
-        score, reasons = _judge(*pair, linked)
-        if not score:
+        score, reasons = _judge(*pair, linked, numbers=True)
+        # Whoever is found in the other account already only shares the number.
+        if not score or (score == SAME_NUMBER and known & {c["id"] for c in pair}):
             continue
         sides = [
             {
@@ -488,7 +517,7 @@ def in_several_accounts(
         for a, b in _candidates(contacts, linked)
         for c in (contacts[a], contacts[b])
         if contacts[a]["source"]["entry_id"] != contacts[b]["source"]["entry_id"]
-        and _judge(contacts[a], contacts[b], linked)[0]
+        and _judge(contacts[a], contacts[b], linked, numbers=True)[0]
     }
 
 

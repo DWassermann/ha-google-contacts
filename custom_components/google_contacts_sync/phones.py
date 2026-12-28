@@ -7,6 +7,8 @@ import re
 import unicodedata
 from typing import Any
 
+from .matching import same_phone
+
 # Countries whose numbers start with a 0 at home that is dropped after the country code
 _CODES = {"DE": "49", "AT": "43", "CH": "41"}
 
@@ -77,18 +79,29 @@ def ignore_key(contact_id: str, value: str) -> str:
 def proposals(
     contacts: list[dict[str, Any]], country: str | None, ignored: set[str]
 ) -> list[dict[str, Any]]:
-    """Return numbers to write differently."""
-    return [
-        {
-            "contact_id": contact["id"],
-            "seen": contact["updated"],
-            "original": phone["value"],
-            "text": text,
-            "phone": text,
-            "key": key,
-        }
-        for contact in contacts
-        for phone in contact["phones"]
-        if (text := tidy(phone["value"], country)) != phone["value"]
-        and (key := ignore_key(contact["id"], phone["value"])) not in ignored
-    ]
+    """Return numbers to write differently, and those that a contact has twice."""
+    result = []
+    for contact in contacts:
+        kept: list[str] = []
+        for phone in contact["phones"]:
+            value = phone["value"]
+            text = tidy(value, country)
+            twice = next((k for k in kept if same_phone(k, text)), None)
+            if twice is None:
+                kept.append(text)
+                if text == value:
+                    continue
+            key = ignore_key(contact["id"], value if twice is None else f"2:{value}")
+            if key not in ignored:
+                result.append(
+                    {
+                        "contact_id": contact["id"],
+                        "seen": contact["updated"],
+                        "original": value,
+                        "text": twice or text,
+                        "phone": twice or text,
+                        "twice": twice is not None,
+                        "key": key,
+                    }
+                )
+    return result
