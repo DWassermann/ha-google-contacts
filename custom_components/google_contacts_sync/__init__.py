@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from homeassistant.components import panel_custom
-from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_ACCESS_TOKEN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
@@ -23,6 +20,7 @@ from .api import PeopleApi
 from .const import DOMAIN
 from .coordinator import ContactsConfigEntry, ContactsCoordinator, async_remove_store
 from .geocode import DATA_GEOCODER, Geocoder
+from .page import DATA_PAGE, URL, Page, PageView
 from .photos import DATA_PHOTOS, PhotoLog
 from .writer import DATA_JOURNAL, Journal
 
@@ -48,17 +46,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def _async_register_panel(hass: HomeAssistant) -> None:
     """Add the contacts page to the sidebar."""
     integration = await async_get_integration(hass, DOMAIN)
-    url = f"/{DOMAIN}/panel.js"
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(url, str(Path(__file__).parent / "panel.js"), False)]
-    )
+    page = hass.data[DATA_PAGE] = Page(hass)
+    await page.async_load()
+    hass.http.register_view(PageView(page))
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path="contacts",
         webcomponent_name="google-contacts-sync-panel",
         sidebar_title="Kontakte" if hass.config.language == "de" else "Contacts",
         sidebar_icon="mdi:account-box-multiple",
-        module_url=f"{url}?v={integration.version}",
+        module_url=f"{URL}?v={integration.version}",
     )
 
 

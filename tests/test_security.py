@@ -13,6 +13,7 @@ import yaml
 from homeassistant.components import websocket_api
 
 from custom_components.google_contacts_sync.const import DOMAIN
+from custom_components.google_contacts_sync.page import DATA_PAGE
 
 from .conftest import CONNECTIONS, GROUPS, person
 
@@ -122,8 +123,7 @@ async def test_ibans_only_for_those_who_can_edit(
         await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
         assert (await client.receive_json())["success"]
         event = (await client.receive_json())["event"]
-        manifest = json.loads((CODE / "manifest.json").read_text())
-        assert event["version"] == manifest["version"]
+        assert event["version"] == hass.data[DATA_PAGE].version
         contacts = event["contacts"]
         await client.send_json_auto_id({"type": f"{DOMAIN}/suggestions"})
         return contacts, json.dumps(await client.receive_json())

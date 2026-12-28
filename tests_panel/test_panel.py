@@ -29,7 +29,10 @@ def page(browser):
     def answer(route):
         url = route.request.url
         if "/panel.js" in url:
-            route.fulfill(content_type="text/javascript", body=PANEL.read_text())
+            route.fulfill(
+                content_type="text/javascript",
+                body=PANEL.read_text().replace("__VERSION__", "1"),
+            )
         elif url == "http://ha.test/contacts":
             route.fulfill(content_type="text/html", body=HTML)
         else:
