@@ -40,7 +40,7 @@
       window.calls.push(message);
       await new Promise((done) => setTimeout(done, window.delay));
       const command = message.type.split("/")[1];
-      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: window.dups || [], photos: [], accounts: window.pairs || [], undo: window.undo || [], addresses: window.addresses || [], phones: window.phones || [] };
+      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: window.dups || [], photos: [], accounts: window.pairs || [], undo: window.undo || [], addresses: window.addresses || [], phones: window.phones || [], relations: window.kin || [] };
       if (window.fail === command) throw { code: "google_error", message: "no" };
       if (command === "link") {
         const sides = message.ids.map((id) => window.contacts.find((c) => c.id === id)).map((c) => ({ entry_id: c.source.entry_id, contact_id: c.id, missing: c.source.entry_id === "a" ? { company: "Beispiel GmbH" } : {}, newer_photo: false }));

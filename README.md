@@ -9,7 +9,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 ## What you get
 
 - A **Contacts** page in the sidebar: search, call, text, open a WhatsApp chat, email, open the address in Google Maps, add, edit and delete
-- **Relationships** such as spouse, child or father, saved in Google. The other side, and brothers and sisters, are worked out from them. When you add a relative whose address differs, you can use one address for both. An address can also be passed on to partner, children and other relatives in one go
+- **Relationships** such as spouse, child or father, saved in Google. They are always entered on both contacts, changed on both and removed from both, and “Tidy up” adds the side that is still missing. Brothers and sisters are worked out from shared parents. When you add a relative whose address differs, you can use one address for both. An address can also be passed on to partner, children and other relatives in one go
 - **Nicknames and other names**, as many as you like. Search, relationships and the comparison of accounts know all of them
 - **IBAN**, checked for typing errors, saved as a custom field in Google Contacts and copied with one tap. Only people who can change an account see its IBANs
 - **PayPal**: label an email address as PayPal, or add a PayPal.Me link, and pay the person from their page. A PayPal.Me link opens the person directly. PayPal has no such link for email addresses, so the address is copied for you to paste

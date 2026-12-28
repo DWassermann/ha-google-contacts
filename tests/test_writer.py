@@ -417,7 +417,8 @@ async def test_what_is_refused(hass, ws, google):
 async def test_saving_the_same_writes_nothing(hass, ws, google):
     contact_id = google.add("Erika Muster")
     assert await ws("save", contact_id=contact_id, changes={"given_name": "Erika"}) == {
-        "contact_id": contact_id
+        "contact_id": contact_id,
+        "failed": [],
     }
     assert not [call for call in google.log if call[0] == "PATCH"]
 

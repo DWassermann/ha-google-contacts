@@ -326,20 +326,30 @@ def shown_values(person: dict[str, Any]) -> dict[str, list[str]]:
     return {
         "addresses": shown_addresses(saved.get("addresses", [])),
         "phoneNumbers": [v.get("value", "") for v in saved.get("phoneNumbers", [])],
+        "relations": [
+            f"{v.get('type', '')}:{v.get('person', '')}"
+            for v in saved.get("relations", [])
+        ],
     }
 
 
 def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str, Any]:
-    """Return addresses and numbers with some of them spelled differently."""
+    """Return addresses and numbers spelled differently, and added relationships."""
     saved = contents(person)
     phones = {i["original"]: i["phone"] for i in items if "phone" in i}
-    todo = {i["original"]: i for i in items if "phone" not in i}
+    todo = {i["original"]: i for i in items if "street" in i}
     body: dict[str, Any] = {}
     if any(v.get("value") in phones for v in saved.get("phoneNumbers", [])):
         body["phoneNumbers"] = [
             v | {"value": phones.get(v.get("value"), v.get("value"))}
             for v in saved["phoneNumbers"]
         ]
+    if added := [
+        {"person": i["original"], "type": i["relation"]}
+        for i in items
+        if "relation" in i
+    ]:
+        body["relations"] = [*saved.get("relations", []), *added]
     result, found = [], False
     for value in saved.get("addresses", []):
         before = parse_address(value) if value.get("formattedValue") else None

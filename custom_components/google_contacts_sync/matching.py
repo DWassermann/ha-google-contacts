@@ -265,7 +265,8 @@ class Relations:
             for a, b in ((one, two), (two, one))
         }
 
-    def _find(self, contact: dict[str, Any], name: str) -> dict[str, Any] | None:
+    def find(self, contact: dict[str, Any], name: str) -> dict[str, Any] | None:
+        """Return who has that name in the contact's account, if it is only one."""
         found = self._names.get((contact["source"]["entry_id"], name_words(name)), {})
         return next(iter(found.values())) if len(found) == 1 else None
 
@@ -275,11 +276,11 @@ class Relations:
         """Return other's relationships that contact lacks."""
         have = {contact["id"]}
         for relation in contact["relations"]:
-            if known := self._find(contact, relation["value"]):
+            if known := self.find(contact, relation["value"]):
                 have.add(known["id"])
         result = []
         for relation in other["relations"]:
-            person = self._find(other, relation["value"])
+            person = self.find(other, relation["value"])
             twin = person and self._twins.get(
                 (person["id"], contact["source"]["entry_id"])
             )

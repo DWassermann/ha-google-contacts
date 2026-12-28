@@ -783,3 +783,19 @@ def test_addresses_that_cannot_be_completed(page):
     page.locator("[data-a=openLeave]").click()
     page.wait_for_timeout(100)
     assert last(page, "address_ignore")["keys"] == ["k1"]
+
+
+def test_add_the_missing_side_of_relationships(page):
+    page.evaluate(
+        """() => {
+      window.kin = [{ entry_id: "a", items: [{ contact_id: "people/c1", seen: "t1", key: "k1", original: "Max Beispiel", text: "Max Beispiel", relation: "mother" }] }];
+      document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    expect(page.locator(".pane")).to_contain_text("1 relationship is saved on one side")
+    page.locator("[data-a=norm]").click()
+    expect(page.locator(".norm")).to_contain_text("Mother: Max Beispiel")
+    page.locator("[data-a=normApply]").click()
+    expect(page.locator(".toast")).to_contain_text("1 contacts changed")
+    assert last(page, "address_apply")["items"][0]["relation"] == "mother"

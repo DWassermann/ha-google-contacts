@@ -21,7 +21,7 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.loader import async_get_loaded_integration
 
-from . import phones
+from . import phones, relations
 from .addresses import DATA_SEARCH, ignore_key, proposals
 from .api import ApiError
 from .const import (
@@ -298,14 +298,19 @@ def _writes(
 )
 async def ws_save(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> Any:
     """Create or change a contact."""
-    return {
-        "contact_id": await writer.async_save(
-            msg.get("contact_id"),
-            msg.get("seen"),
-            msg["changes"],
-            backup=msg.get("backup", False),
-        )
-    }
+    before = writer.entry.runtime_data.data.get(msg.get("contact_id"))
+    contact_id = await writer.async_save(
+        msg.get("contact_id"),
+        msg.get("seen"),
+        msg["changes"],
+        backup=msg.get("backup", False),
+    )
+    failed = []
+    if msg["changes"].keys() & {"relations", "given_name", "family_name"}:
+        if before:
+            before = before | {"source": {"entry_id": writer.entry.entry_id}}
+        failed = await writer.async_mirror(contact_id, before)
+    return {"contact_id": contact_id, "failed": failed}
 
 
 @_writes({vol.Required("type"): f"{DOMAIN}/delete", vol.Required("contact_id"): str})
@@ -391,6 +396,11 @@ async def ws_suggestions(
                         contacts, hass.config.country, dismissed
                     )
                 )
+            ],
+            "relations": [
+                {"entry_id": entry_id, "items": missing}
+                for entry_id, contacts in lists.items()
+                if (missing := relations.proposals(contacts, dismissed))
             ],
             "addresses": [
                 {
@@ -565,7 +575,9 @@ async def ws_address_complete(
         vol.Required("items"): vol.All(
             [
                 vol.Any(
-                    _batch_item("phone"), _batch_item("street", "postal_code", "city")
+                    _batch_item("phone"),
+                    _batch_item("relation"),
+                    _batch_item("street", "postal_code", "city"),
                 )
             ],
             vol.Length(min=1, max=20),
@@ -583,7 +595,7 @@ async def ws_address_apply(
     {
         vol.Required("type"): f"{DOMAIN}/address_ignore",
         vol.Required("keys"): vol.All(
-            [vol.Match(r"^(adr|tel):[\w/-]{1,100}:[0-9a-f]{16}$")],
+            [vol.Match(r"^(adr|tel|rel):[\w/-]{1,100}:[0-9a-f]{16}$")],
             vol.Length(min=1, max=500),
         ),
     }
