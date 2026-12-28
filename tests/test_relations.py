@@ -41,7 +41,6 @@ async def test_added_changed_removed(ws, google, family):  # noqa: F811
         ("Somebody Else", "friend"),
     )
     assert relations(google, anita) == [("Simon Muster", "spouse")]
-    # Nobody said yet whether Simon is a father.
     assert relations(google, jacomo) == [("Simon Muster", "parent")]
     assert relations(google, conny) == [("Simon Muster", "sibling")]
 
@@ -119,12 +118,24 @@ async def test_add_missing_sides_and_undo(ws, google, family, monkeypatch):  # n
         (anita, "Jacomo Muster", "child"),
         (anita, "Simon Muster", "spouse"),
         (simon, "Jacomo Muster", "child"),
-        # Jacomo calls Simon his father.
-        (conny, "Simon Muster", "brother"),
+        (conny, "Simon Muster", "sibling"),
+        # Neutral from now on
+        (jacomo, "Anita Muster", "parent"),
+        (jacomo, "Simon Muster", "parent"),
+        (simon, "Conny Muster", "sibling"),
     }
     result = await ws("address_apply", batch="c" * 32, items=found["items"])
-    assert result == {"done": 3, "skipped": 0}
-    assert relations(google, conny) == [("Nina", "friend"), ("Simon Muster", "brother")]
+    assert result == {"done": 4, "skipped": 0}
+    assert relations(google, conny) == [("Nina", "friend"), ("Simon Muster", "sibling")]
+    assert relations(google, jacomo) == [
+        ("Anita Muster", "parent"),
+        ("Simon Muster", "parent"),
+    ]
+    assert relations(google, simon) == [
+        ("Anita Muster", "spouse"),
+        ("Conny Muster", "sibling"),
+        ("Jacomo Muster", "child"),
+    ]
     result = await ws("suggestions")
     assert result["relations"] == []
     [undo] = result["undo"]
@@ -132,6 +143,7 @@ async def test_add_missing_sides_and_undo(ws, google, family, monkeypatch):  # n
     await ws("undo", backup_id=undo["id"])
     assert relations(google, anita) == []
     assert relations(google, conny) == [("Nina", "friend")]
+    assert relations(google, jacomo)[0] == ("Anita Muster", "mother")
 
     [found] = (await ws("suggestions"))["relations"]
     await ws("address_ignore", keys=[i["key"] for i in found["items"]])

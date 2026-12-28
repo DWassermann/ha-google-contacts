@@ -513,12 +513,10 @@ async def ws_undo(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> N
     await writer.async_undo(msg["backup_id"])
 
 
-def _batch_item(*parts: str) -> vol.Schema:
+def _batch_item(*parts: str, optional: tuple[str, ...] = ()) -> vol.Schema:
     return vol.Schema(
-        {
-            vol.Required(key): _TEXT
-            for key in ("contact_id", "seen", "original", *parts)
-        },
+        {vol.Required(key): _TEXT for key in ("contact_id", "seen", "original", *parts)}
+        | {vol.Optional(key): _TEXT for key in optional},
         extra=vol.REMOVE_EXTRA,
     )
 
@@ -576,7 +574,7 @@ async def ws_address_complete(
             [
                 vol.Any(
                     _batch_item("phone"),
-                    _batch_item("relation"),
+                    _batch_item("relation", optional=("was",)),
                     _batch_item("street", "postal_code", "city"),
                 )
             ],

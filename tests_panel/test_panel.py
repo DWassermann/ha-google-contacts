@@ -793,9 +793,40 @@ def test_add_the_missing_side_of_relationships(page):
     }"""
     )
     page.locator("[data-a=tidy]").click()
-    expect(page.locator(".pane")).to_contain_text("1 relationship is saved on one side")
+    expect(page.locator(".pane")).to_contain_text("1 relationship can be updated")
     page.locator("[data-a=norm]").click()
     expect(page.locator(".norm")).to_contain_text("Mother: Max Beispiel")
     page.locator("[data-a=normApply]").click()
     expect(page.locator(".toast")).to_contain_text("1 contacts changed")
     assert last(page, "address_apply")["items"][0]["relation"] == "mother"
+
+
+def test_known_relationships_while_editing(page):
+    page.evaluate(
+        """() => {
+      const r = (value, type) => ({ value, type });
+      window.contacts = [
+        contact(1, "a", "Anton", "Muster", { relations: [r("Berta Muster", "sibling"), r("Oma Muster", "parent")] }),
+        contact(2, "a", "Berta", "Muster"),
+        contact(3, "a", "Clara", "Muster", { relations: [r("Oma Muster", "parent")] }),
+        contact(4, "a", "Oma", "Muster"),
+      ];
+      push();
+    }"""
+    )
+    row(page, "Berta").click()
+    page.locator("[data-a=edit]").click()
+    also = page.locator("[data-a=addKin]")
+    expect(also).to_have_text(["Anton Muster (Sibling)"])
+    also.click()
+    expect(page.locator("[data-v=relations] input")).to_have_value("Anton Muster")
+    expect(page.locator(".also")).to_have_count(0)
+    # Neutral ones only
+    kinds = page.locator("[data-v=relations] option").all_inner_texts()
+    assert {"Parent", "Sibling"} <= set(kinds)
+    assert not {"Mother", "Father", "Brother", "Sister"} & set(kinds)
+    page.locator("[data-a=save]").click()
+    expect(page.locator(".pane h1")).to_have_text("Berta Muster")
+    assert last(page, "save")["changes"] == {
+        "relations": [{"value": "Anton Muster", "type": "sibling"}]
+    }

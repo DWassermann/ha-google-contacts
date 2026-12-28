@@ -10,8 +10,14 @@ from .matching import Relations
 _PARTNERS = {"spouse", "partner", "domesticPartner"}
 _PARENTS = {"mother", "father", "parent"}
 _SIBLINGS = {"brother", "sister", "sibling"}
-_FEMALE = {"mother", "sister"}
-_MALE = {"father", "brother"}
+
+# Which of the two it is doesn't matter, and often nobody has said so.
+NEUTRAL = {
+    "mother": "parent",
+    "father": "parent",
+    "brother": "sibling",
+    "sister": "sibling",
+}
 
 # What fits on the other side
 _FITTING: dict[str, set[str]] = {
@@ -34,15 +40,7 @@ class Sides:
 
     def __init__(self, contacts: list[Contact]) -> None:
         """Remember who is called what."""
-        self._contacts = contacts
         self._names = Relations(contacts, [])
-        self._female: set[str] = set()
-        self._male: set[str] = set()
-        for contact in contacts:
-            for relation in contact["relations"]:
-                kind = relation["type"]
-                if kind in _FEMALE | _MALE and (person := self.find(contact, relation)):
-                    (self._female if kind in _FEMALE else self._male).add(person["id"])
 
     def find(self, contact: Contact, relation: dict[str, str]) -> Contact | None:
         """Return whom a relationship leads to, if that is clear."""
@@ -54,40 +52,52 @@ class Sides:
         found = self._names.find(contact, contact["name"])
         return bool(contact["name"] and found and found["id"] == contact["id"])
 
-    def counterpart(self, contact: Contact, kind: str) -> str | None:
-        """Return what the contact is to someone who is its child, brother and so on."""
-        if kind not in _FITTING:
-            return None
-        # Known only if somebody calls them mother or brother
-        female = contact["id"] in self._female
-        male = contact["id"] in self._male
-        if kind == "child":
-            return "parent" if female == male else "mother" if female else "father"
-        if kind in _SIBLINGS:
-            return "sibling" if female == male else "sister" if female else "brother"
-        return {
-            "manager": "employee",
-            "assistant": "manager",
-            "employee": "manager",
-        }.get(kind, "child" if kind in _PARENTS else kind)
+
+def counterpart(kind: str) -> str | None:
+    """Return what someone is to their child, brother, manager and so on."""
+    if kind not in _FITTING:
+        return None
+    if kind in _PARENTS:
+        return "child"
+    if kind in _SIBLINGS:
+        return "sibling"
+    return {
+        "child": "parent",
+        "manager": "employee",
+        "assistant": "manager",
+        "employee": "manager",
+    }.get(kind, kind)
 
 
-def ignore_key(contact_id: str, other_id: str) -> str:
-    """Return the key under which a missing side is left out."""
-    digest = hashlib.sha256(other_id.encode()).hexdigest()[:16]
+def ignore_key(contact_id: str, what: str) -> str:
+    """Return the key under which a relationship is left as it is."""
+    digest = hashlib.sha256(what.encode()).hexdigest()[:16]
     return f"rel:{contact_id}:{digest}"
 
 
 def proposals(contacts: list[Contact], ignored: set[str]) -> list[dict[str, Any]]:
-    """Return relationships that are saved on one of the two contacts only."""
+    """Return relationships saved on one of the two contacts only, or not neutrally."""
     sides = Sides(contacts)
     result: dict[str, dict[str, Any]] = {}
     for contact in contacts:
+        for relation in contact["relations"]:
+            was, name = relation["type"], relation["value"]
+            key = ignore_key(contact["id"], f"{was}:{name}")
+            if was in NEUTRAL and key not in ignored:
+                result[key] = {
+                    "contact_id": contact["id"],
+                    "seen": contact["updated"],
+                    "original": name,
+                    "text": name,
+                    "was": was,
+                    "relation": NEUTRAL[was],
+                    "key": key,
+                }
         if not contact["relations"] or not sides.is_called(contact):
             continue
         for relation in contact["relations"]:
             other = sides.find(contact, relation)
-            kind = sides.counterpart(contact, relation["type"])
+            kind = counterpart(relation["type"])
             if not other or not kind:
                 continue
             key = ignore_key(other["id"], contact["id"])
@@ -137,7 +147,7 @@ def mirrored(
         kept: list[dict[str, str]] = []
         found = False
         was, wanted = old.get(other["id"]), new.get(other["id"])
-        kind = now.counterpart(after, wanted) if wanted is not None else None
+        kind = counterpart(wanted) if wanted is not None else None
         for relation in relations:
             if (person := now.find(other, relation)) is None or (
                 person["id"] != after["id"]

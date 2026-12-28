@@ -352,12 +352,16 @@ def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str,
             if number["value"] in phones.values():
                 numbers[number["value"]] = number
             body["phoneNumbers"].append(number)
-    if added := [
-        {"person": i["original"], "type": i["relation"]}
-        for i in items
-        if "relation" in i
-    ]:
-        body["relations"] = [*saved.get("relations", []), *added]
+    if kin := [i for i in items if "relation" in i]:
+        new = {(i["original"], i["was"]): i["relation"] for i in kin if "was" in i}
+        body["relations"] = [
+            v | {"type": new.get((v.get("person"), v.get("type")), v.get("type", ""))}
+            for v in saved.get("relations", [])
+        ] + [
+            {"person": i["original"], "type": i["relation"]}
+            for i in kin
+            if "was" not in i
+        ]
     result, found = [], False
     for value in saved.get("addresses", []):
         before = parse_address(value) if value.get("formattedValue") else None
