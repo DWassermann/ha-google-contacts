@@ -27,6 +27,7 @@ _FITTING: dict[str, set[str]] = {
     "child": _PARENTS,
     "relative": {"relative"},
     "friend": {"friend"},
+    "colleague": {"colleague"},
     "manager": {"employee", "assistant"},
     "employee": {"manager"},
     "assistant": {"manager"},

@@ -187,7 +187,11 @@ def parse(person: dict[str, Any]) -> dict[str, Any]:
         or organization.get("name")
         or (emails[0]["value"] if emails else "")
         or (phones[0]["value"] if phones else ""),
-        "given_name": name.get("givenName", ""),
+        # Google keeps a second first name apart. Here it belongs to the first name, so
+        # that it can be seen, compared and changed.
+        "given_name": " ".join(
+            name[k] for k in ("givenName", "middleName") if name.get(k)
+        ),
         "family_name": name.get("familyName", ""),
         "nickname": next((v.get("value", "") for v in _own(person, "nicknames")), ""),
         "aliases": [v["value"] for v in _own(person, "nicknames") if v.get("value")],

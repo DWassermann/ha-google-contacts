@@ -442,3 +442,27 @@ def test_same_number_does_not_join_groups():
         [a["id"], b["id"]],
         [b["id"], c["id"]],
     ]
+
+
+def test_second_first_name():
+    a = contact(1, "Armin Leonhard Muster", birthday=(2019, 4, 27))
+    a |= {
+        "given_name": "Armin Leonhard",
+        "family_name": "Muster",
+        "source": {"entry_id": "a"},
+    }
+    b = contact(2, "Armin Muster", birthday=(2019, 4, 27), source={"entry_id": "b"})
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"name": ["Armin Leonhard Muster", "Armin Muster"]}
+    assert same_people([a, b], set(), only_identical=True) == []
+    # Two different ones are two people.
+    b = contact(2, "Armin Paul Muster", source={"entry_id": "b"})
+    b |= {"given_name": "Armin Paul", "family_name": "Muster"}
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+
+
+def test_typing_error_and_the_same_birthday():
+    a = contact(1, "Nicole Muster", birthday=(1990, 11, 24))
+    b = contact(2, "Nicole Mustr", birthday=(0, 11, 24))
+    [group] = duplicates([a, b], set())
+    assert group["reasons"] == ["similar_name", "birthday"]
