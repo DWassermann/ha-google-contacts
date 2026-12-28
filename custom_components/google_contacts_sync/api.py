@@ -30,6 +30,7 @@ PERSON_FIELDS = ",".join(
         "photos",
         "relations",
         "urls",
+        "userDefined",
     )
 )
 

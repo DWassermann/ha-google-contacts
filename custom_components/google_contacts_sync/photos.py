@@ -29,7 +29,7 @@ from .api import ApiError
 from .const import DOMAIN, SIGNAL_CHANGED, STORAGE_VERSION
 from .coordinator import ContactsConfigEntry
 from .matching import in_several_accounts
-from .writer import Writer
+from .writer import DATA_JOURNAL, Writer
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -112,13 +112,23 @@ class PhotoLog:
                 return seen["time"]
         return None
 
+    @callback
+    def photo_id(self, contact: dict[str, Any]) -> str | None:
+        """Return what identifies the picture, which a copy shares with its original."""
+        for seen in self._log.get(contact["id"], {}).get("seen", []):
+            if seen["url"] == contact["photo"]:
+                return seen.get("copy_of") or seen["hash"]
+        return None
+
     async def async_run(self) -> None:
         """Note new photos."""
         entries = self._entries()
         contacts = [
             c for e in entries.values() for c in e.runtime_data.async_contacts()
         ]
-        several = await self._hass.async_add_executor_job(in_several_accounts, contacts)
+        several = await self._hass.async_add_executor_job(
+            in_several_accounts, contacts, set(self._hass.data[DATA_JOURNAL].linked)
+        )
         ids = {c["id"]: c["source"]["entry_id"] for c in contacts}
         gone = [
             contact_id
@@ -161,7 +171,7 @@ class PhotoLog:
             return False
         log = self._log.get(contact_id)
         seen = log["seen"] if log else []
-        url = contact["photo"] if contact["own_photo"] else None
+        url = contact["photo"]
         if url and all(s["url"] != url for s in seen):
             photo = await entry.runtime_data.api.async_download_photo(url)
             digest = hashlib.sha256(photo).hexdigest()
@@ -204,6 +214,11 @@ class PhotoLog:
                 await self._async_look(
                     entry.entry_id, contact_id, self.time(original) or UNKNOWN
                 )
+                url = entry.runtime_data.data[contact_id]["photo"]
+                for seen in self._log[contact_id]["seen"]:
+                    if seen["url"] == url:
+                        seen["copy_of"] = self.photo_id(original)
+                self.revision += 1
             except _ERRORS as err:
                 _LOGGER.debug("Copied photo not read: %s", err)
             await self._store.async_save(self._log)

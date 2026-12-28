@@ -1,12 +1,12 @@
 // A small imitation of Home Assistant around the contacts page. All people are made up.
 () => {
   const accounts = [
-    { entry_id: "a", account: "jane@example.com", person: "person.jane", can_edit: true, country: "DE" },
+    { entry_id: "a", account: "jane@example.com", person: "person.jane", can_edit: true, address_search: true, country: "DE" },
     { entry_id: "b", account: "joe@example.com", person: null, can_edit: false, country: "DE" },
   ];
   const contact = (id, entry, given, family, more = {}) => ({
     id: "people/c" + id, updated: "t" + id, name: `${given} ${family}`.trim(), given_name: given, family_name: family,
-    nickname: "", aliases: [], company: "", job_title: "", emails: [], phones: [], links: [], relations: [], addresses: [],
+    nickname: "", aliases: [], company: "", job_title: "", emails: [], phones: [], links: [], relations: [], addresses: [], ibans: [],
     birthday: null, note: "", labels: [], photo: null, own_photo: false,
     source: { entry_id: entry, account: entry === "a" ? "jane@example.com" : "joe@example.com", person: null }, ...more,
   });
@@ -29,7 +29,8 @@
   window.calls = [];
   window.delay = 0;
   let send;
-  const push = () => send({ contacts: window.contacts, accounts });
+  const push = () => send({ contacts: window.contacts, accounts, version: window.version || "1" });
+  Object.assign(window, { contact, push, accounts });
   const hass = {
     language: "en", user: { id: "1" }, entities: {},
     states: { "person.jane": { attributes: { friendly_name: "Jane", user_id: "1" } } },
@@ -39,8 +40,16 @@
       window.calls.push(message);
       await new Promise((done) => setTimeout(done, window.delay));
       const command = message.type.split("/")[1];
-      if (command === "suggestions") return { same: [], duplicates: [], photos: [], accounts: [], undo: [] };
+      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: window.dups || [], photos: [], accounts: window.pairs || [], undo: window.undo || [], addresses: window.addresses || [], phones: window.phones || [], relations: window.kin || [] };
       if (window.fail === command) throw { code: "google_error", message: "no" };
+      if (command === "link") {
+        const sides = message.ids.map((id) => window.contacts.find((c) => c.id === id)).map((c) => ({ entry_id: c.source.entry_id, contact_id: c.id, missing: c.source.entry_id === "a" ? { company: "Beispiel GmbH" } : {}, newer_photo: false }));
+        if (sides[0].entry_id === sides[1].entry_id) window.dups = [{ entry_id: "a", ids: message.ids, score: 2, reasons: ["chosen"] }]; else window.pairs = [{ score: 2, reasons: ["chosen"], differs: {}, ignore: "x", sides }];
+      }
+      if (command === "merge_preview") return { contact: window.contacts.find((c) => c.id === message.ids[0]), photos: [], seen: {} };
+      if (command === "address_search") return window.online || [];
+      if (command === "address_complete") return window.completed;
+      if (command === "address_apply") return { done: new Set(message.items.map((i) => i.contact_id)).size, skipped: 0 };
       if (command === "save") {
         let c = window.contacts.find((x) => x.id === message.contact_id);
         if (!c) window.contacts = [...window.contacts, (c = contact(100 + window.contacts.length, "a", "", ""))];

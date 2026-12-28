@@ -296,9 +296,8 @@ async def test_merge_and_undo(hass, ws, google):
     before = copy.deepcopy(google.people)
 
     found = await ws("suggestions")
-    assert [
-        set(g["ids"]) for g in found["duplicates"]
-    ] == []  # "M" is not the same word
+    # "M" is not the same word, so only the number is the same.
+    assert [g["score"] for g in found["duplicates"]] == [0.5]
     preview = await ws("merge_preview", ids=[one, two], name_from=two)
     assert google.people == before
     assert preview["contact"]["name"] == "Erika M"
@@ -365,6 +364,14 @@ async def test_merge_never_loses_contacts(hass, ws, google):
     assert await ws("ignore", key="other") == "invalid_format"
     await ws("dismiss", ids=[one, two])
     assert (await ws("suggestions"))["duplicates"] == []
+    # Choosing them by hand counts more, until they are dismissed again.
+    assert await ws("link", ids=[one, "people/x"]) == "failed"
+    assert await ws("link", ids=[one, one]) == "invalid_format"
+    assert await ws("link", ids=[one, two]) is None
+    [group] = (await ws("suggestions"))["duplicates"]
+    assert group["reasons"] == ["chosen"]
+    await ws("dismiss", ids=[one, two])
+    assert (await ws("suggestions"))["duplicates"] == []
 
 
 async def test_delete_photo_permission(hass, ws, google, hass_admin_user):
@@ -409,7 +416,8 @@ async def test_what_is_refused(hass, ws, google):
 async def test_saving_the_same_writes_nothing(hass, ws, google):
     contact_id = google.add("Erika Muster")
     assert await ws("save", contact_id=contact_id, changes={"given_name": "Erika"}) == {
-        "contact_id": contact_id
+        "contact_id": contact_id,
+        "failed": [],
     }
     assert not [call for call in google.log if call[0] == "PATCH"]
 
@@ -456,3 +464,23 @@ async def test_contact_from_another_account(hass, ws, google):
     assert copy_["addresses"][0]["city"] == "Ort"
     assert copy_["phoneNumbers"][0]["value"] == "0171 1234567"
     assert copy_["birthdays"][0]["date"]["year"] == 1980
+
+
+async def test_backup_before_overwriting(hass, ws, google):
+    contact_id = google.add("Stephanie Muster")
+    changes = {"given_name": "Steffi"}
+    await ws("save", contact_id=contact_id, changes=changes, backup=True)
+    assert await names(hass) == ["Steffi Muster"]
+    [undo] = (await ws("suggestions"))["undo"]
+    assert (undo["action"], undo["names"]) == ("sync", ["Stephanie Muster"])
+    await ws("undo", backup_id=undo["id"])
+    assert await names(hass) == ["Stephanie Muster"]
+
+
+async def test_first_name_replaces_the_second_one_too(ws, google):
+    contact_id = google.add("Erika Muster")
+    google.people[contact_id]["names"][0]["middleName"] = "Maria"
+    google.touch(google.people[contact_id])
+    await ws("save", contact_id=contact_id, changes={"given_name": "Erika"})
+    name = google.people[contact_id]["names"][0]
+    assert (name["givenName"], name.get("middleName")) == ("Erika", None)

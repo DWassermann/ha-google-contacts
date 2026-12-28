@@ -13,11 +13,13 @@ CONTACTS_SCOPE = "https://www.googleapis.com/auth/contacts"
 OAUTH2_SCOPES = [CONTACTS_SCOPE, "openid", "email"]
 
 CONF_PERSON = "person"
+CONF_EDITORS = "editors"
 CONF_GEOCODE = "geocode"
+CONF_ADDRESS_SEARCH = "address_search"
 
 SIGNAL_CHANGED = f"{DOMAIN}_changed"
 
 UPDATE_INTERVAL = timedelta(minutes=5)
 STORAGE_VERSION = 1
 # Raise this when contact.parse returns something new, so that everything is read again.
-CONTACT_FORMAT = 6
+CONTACT_FORMAT = 9

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
 from .api import WRITABLE_FIELDS
-from .contact import parse
+from .contact import compact, is_iban, parse, parse_address
 from .matching import phone_digits, same_phone
 
 # A contact holds only one of each of these.
@@ -112,6 +113,9 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
         for key, field in (("given_name", "givenName"), ("family_name", "familyName")):
             if key in changes:
                 name.pop(field, None)
+                if key == "given_name":
+                    # It is part of what is shown and entered as the first name.
+                    name.pop("middleName", None)
                 if changes[key]:
                     name[field] = changes[key]
         body["names"] = [name] if name else []
@@ -138,6 +142,17 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
             for alias in dict.fromkeys(a.strip() for a in changes["aliases"])
             if alias
         ]
+    if "ibans" in changes:
+        fields = old.get("userDefined", [])
+        before = {compact(f["value"]): f for f in fields if is_iban(f)}
+        body["userDefined"] = [f for f in fields if not is_iban(f)] + [
+            before.get(iban)
+            or {
+                "key": "IBAN",
+                "value": " ".join(re.findall(".{1,4}", iban)),
+            }
+            for iban in dict.fromkeys(compact(i) for i in changes["ibans"])
+        ]
     if "note" in changes:
         body["biographies"] = (
             [{"value": changes["note"], "contentType": "TEXT_PLAIN"}]
@@ -148,12 +163,10 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
         body["birthdays"] = _birthday(changes["birthday"])
 
     def shown(value: dict[str, Any]) -> str:
-        text = (
-            value.get("formattedValue")
-            or value.get("value")
-            or value.get("person")
-            or ""
-        )
+        """Return a value the way the page shows it."""
+        if "formattedValue" in value:
+            return parse_address(value)["value"]
+        text = value.get("value") or value.get("person") or ""
         return ", ".join(p.strip() for p in text.splitlines() if p.strip())
 
     for key, field in (
@@ -303,3 +316,69 @@ def restored(person: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
 def preview(person: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     """Return how the contact will look."""
     return parse({k: v for k, v in person.items() if k not in WRITABLE_FIELDS} | body)
+
+
+def shown_addresses(values: list[dict[str, Any]]) -> list[str]:
+    """Return addresses the way the page shows them."""
+    return [parse_address(v)["value"] for v in values if v.get("formattedValue")]
+
+
+def shown_values(person: dict[str, Any]) -> dict[str, list[str]]:
+    """Return what a clean-up can change, to see later whether it was changed again."""
+    saved = contents(person)
+    return {
+        "addresses": shown_addresses(saved.get("addresses", [])),
+        "phoneNumbers": [v.get("value", "") for v in saved.get("phoneNumbers", [])],
+        "relations": [
+            f"{v.get('type', '')}:{v.get('person', '')}"
+            for v in saved.get("relations", [])
+        ],
+    }
+
+
+def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str, Any]:
+    """Return addresses and numbers spelled differently, and added relationships."""
+    saved = contents(person)
+    phones = {i["original"]: i["phone"] for i in items if "phone" in i}
+    todo = {i["original"]: i for i in items if "street" in i}
+    body: dict[str, Any] = {}
+    if any(v.get("value") in phones for v in saved.get("phoneNumbers", [])):
+        numbers: dict[str, dict[str, Any]] = {}
+        body["phoneNumbers"] = []
+        for v in saved["phoneNumbers"]:
+            number = v | {"value": phones.get(v.get("value"), v.get("value"))}
+            if first := numbers.get(number["value"]):
+                # Once is enough, but keep the label if only this one has it.
+                if not first.get("type") and number.get("type"):
+                    first["type"] = number["type"]
+                continue
+            if number["value"] in phones.values():
+                numbers[number["value"]] = number
+            body["phoneNumbers"].append(number)
+    if kin := [i for i in items if "relation" in i]:
+        new = {(i["original"], i["was"]): i["relation"] for i in kin if "was" in i}
+        body["relations"] = [
+            v | {"type": new.get((v.get("person"), v.get("type")), v.get("type", ""))}
+            for v in saved.get("relations", [])
+        ] + [
+            {"person": i["original"], "type": i["relation"]}
+            for i in kin
+            if "was" not in i
+        ]
+    result, found = [], False
+    for value in saved.get("addresses", []):
+        before = parse_address(value) if value.get("formattedValue") else None
+        item = todo.pop(before["value"], None) if before else None
+        if item:
+            found = True
+            value = {k: v for k, v in value.items() if k != "formattedValue"}
+            if before["country"] and not (value.keys() & {"country", "countryCode"}):
+                value["country"] = before["country"]
+            for part in ("street", "postal_code", "city"):
+                value.pop(_ADDRESS_PARTS[part], None)
+                if text := item[part].strip():
+                    value[_ADDRESS_PARTS[part]] = text
+        result.append(value)
+    if found:
+        body["addresses"] = result
+    return body

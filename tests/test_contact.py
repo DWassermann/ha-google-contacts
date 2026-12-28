@@ -106,3 +106,9 @@ def test_first_name_first():
         parse({"resourceName": "x", "names": [{"displayName": "Firma"}]})["name"]
         == "Firma"
     )
+
+
+def test_second_first_name_belongs_to_the_first_name():
+    name = {"givenName": "Erika", "middleName": "Maria", "familyName": "Muster"}
+    contact = parse({"resourceName": "x", "names": [name]})
+    assert (contact["given_name"], contact["family_name"]) == ("Erika Maria", "Muster")

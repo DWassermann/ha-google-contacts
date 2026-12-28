@@ -5,6 +5,7 @@ import pytest
 from custom_components.google_contacts_sync.contact import parse
 from custom_components.google_contacts_sync.matching import (
     LIKELY,
+    SAME_NUMBER,
     SURE,
     account_differences,
     duplicates,
@@ -69,7 +70,11 @@ def test_phones(one, two, same):
             LIKELY,
         ),
         # A family's shared number
-        (("Erika Muster", ["0171 1234567"]), ("Max Muster", ["0171 1234567"]), 0),
+        (
+            ("Erika Muster", ["0171 1234567"]),
+            ("Max Muster", ["0171 1234567"]),
+            SAME_NUMBER,
+        ),
         (("Erika",), ("Erika",), 0),
         # Father and son
         (("Max Muster", [], [], (1950, 1, 2)), ("Max Muster", [], [], (1980, 1, 2)), 0),
@@ -237,3 +242,227 @@ def test_aliases_count_as_names():
     c = contact(3, "Vroni Beispiel", source={"entry_id": "b"})
     d = contact(4, "Vroni", source={"entry_id": "b"})
     assert same_people([a, c, d], set()) == []
+
+
+def test_short_names():
+    from custom_components.google_contacts_sync.matching import compare
+
+    phone, born = ["0171 1234567"], (1990, 6, 1)
+    steffi = contact(1, "Steffi Muster", phone, (), born, source={"entry_id": "a"})
+    long = contact(2, "Stephanie Muster", phone, (), born, source={"entry_id": "b"})
+    assert compare(steffi, long) == (SURE, ["name", "phone", "birthday"])
+    assert len(same_people([steffi, long], set())) == 1
+    # Without anything in common, two forms of a name are two people.
+    assert compare(steffi, contact(3, "Stephanie Muster"))[0] == 0
+    assert compare(steffi, contact(3, "Stephanie Beispiel", phone))[0] == 0
+    # A family's number is not enough for different names, being born together is a hint.
+    assert compare(steffi, contact(3, "Max Muster", phone))[0] == 0
+    assert compare(steffi, contact(3, "Tiffany Muster", phone, (), born))[0] == LIKELY
+
+
+def test_forms_of_names():
+    from custom_components.google_contacts_sync.matching import name_words
+    from custom_components.google_contacts_sync.nicknames import same_first_name
+
+    def same(one, two):
+        return same_first_name(name_words(one), name_words(two))
+
+    assert same("Günther", "Gunter")
+    assert same("Vroni", "Veronika")
+    assert same("Bill", "William")
+    assert not same("Max", "Moritz")
+    assert not same("Xyz", "Xyz")
+
+
+def test_only_identical_contacts_are_one_entry():
+    phone = ["0171 1234567"]
+    a = contact(1, "Steffi Muster", phone, source={"entry_id": "a"})
+    b = contact(2, "Stephanie Muster", phone, source={"entry_id": "b"})
+
+    def joined():
+        return len(same_people([a, b], set(), only_identical=True)) == 1
+
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"name": ["Steffi Muster", "Stephanie Muster"]}
+    assert not joined()
+    b |= {"given_name": "Steffi", "name": "Steffi Muster"}
+    assert joined()
+    # What is personal doesn't count.
+    a |= {"note": "x", "labels": ["y"]}
+    # Somebody only one account knows
+    a["relations"] = [{"value": "z", "type": ""}]
+    assert joined()
+    b["aliases"] = ["Tiffy"]
+    assert not joined()
+    a["aliases"] = ["tiffy"]
+    assert joined()
+    a["job_title"], b["job_title"] = "Chefin", "Leiterin"
+    [found] = account_differences([a, b], {"a"}, set())
+    assert found["differs"] == {"job_title": ["Chefin", "Leiterin"]}
+    assert account_differences([a, b], set(), set()) == []
+    assert account_differences([a, b], {"a"}, {found["ignore"]}) == []
+    b["job_title"] = "Chefin"
+
+    # Two photos: unknown at first, then different, or a copy
+    a |= {
+        "photo": "https://x/1",
+        "own_photo": True,
+        "photo_time": None,
+        "photo_id": None,
+    }
+    b |= {
+        "photo": "https://x/2",
+        "own_photo": True,
+        "photo_time": None,
+        "photo_id": None,
+    }
+    assert not joined()
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+    a |= {"photo_time": 0.0, "photo_id": "one"}
+    b |= {"photo_time": 0.0, "photo_id": "two"}
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"photo": ["https://x/1", "https://x/2"]}
+    b["photo_id"] = "one"
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+    assert joined()
+
+
+def test_relationships_between_people_in_both_accounts():
+    def both(number, name, there=None):
+        one = contact(number, name, source={"entry_id": "a"})
+        phone = [f"0171 1234{number:03}"]
+        one = contact(number, name, phone, source={"entry_id": "a"})
+        two = contact(number + 100, there or name, phone, source={"entry_id": "b"})
+        return one, two
+
+    steffi, stephanie = both(1, "Steffi Muster", "Stephanie Muster")
+    max_a, max_b = both(2, "Max Muster")
+    only = contact(3, "Nina Nur", source={"entry_id": "a"})
+    people = [steffi, stephanie, max_a, max_b, only]
+    max_a["relations"] = [
+        {"value": "Steffi Muster", "type": "spouse"},
+        {"value": "Nina Nur", "type": "friend"},
+        {"value": "Somebody", "type": "friend"},
+    ]
+
+    def missing():
+        return {
+            side["contact_id"]: side["missing"].get("relations")
+            for found in account_differences(people, {"a", "b"}, set())
+            for side in found["sides"]
+            if side["missing"]
+        }
+
+    # With the name that the other account uses
+    assert missing() == {max_b["id"]: [{"value": "Stephanie Muster", "type": "spouse"}]}
+    assert same_people(people, set(), only_identical=True) == []
+    max_b["relations"] = [{"value": "Stephanie Muster", "type": "spouse"}]
+    assert missing() == {}
+    assert len(same_people(people, set(), only_identical=True)) == 1
+    # Which of the two is it?
+    max_b["relations"] = []
+    people.append(contact(4, "Steffi Muster", source={"entry_id": "a"}))
+    assert missing() == {}
+
+
+def test_ibans_are_compared():
+    a = contact(1, "Erika Muster", source={"entry_id": "a"}, ibans=["DE1"])
+    b = contact(2, "Erika Muster", source={"entry_id": "b"}, ibans=[])
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert [s["missing"] for s in found["sides"]] == [{}, {"ibans": ["DE1"]}]
+    # Hidden ones neither count nor show.
+    for hidden in (a | {"ibans": None}, b), (a, b | {"ibans": None}):
+        assert account_differences(list(hidden), {"a", "b"}, set()) == []
+        assert len(same_people(list(hidden), set(), only_identical=True)) == 1
+
+
+def test_pairs_chosen_by_the_user():
+    a = contact(1, "Moni", birthday=(1980, 1, 2), source={"entry_id": "a"})
+    b = contact(2, "Monika Lodd", birthday=(1981, 1, 2), source={"entry_id": "b"})
+    c = contact(3, "Mo", source={"entry_id": "a"})
+    # Has the name, but was not chosen
+    d = contact(4, "Moni Lodd", source={"entry_id": "a"})
+    b["aliases"] = ["Moni"]
+    people = [a, b, c, d]
+    link = {pair_key(a["id"], b["id"])}
+    assert not any(
+        {s["contact_id"] for s in g["sides"]} == {a["id"], b["id"]}
+        for g in account_differences(people, {"a", "b"}, set())
+    )
+    [found] = [
+        g
+        for g in account_differences(people, {"a", "b"}, set(), link)
+        if g["reasons"] == ["chosen"]
+    ]
+    assert found["differs"]["birthday"] == ["1980-01-02", "1981-01-02"]
+    [pair] = same_people(people, set(), linked=link)
+    assert {x["contact_id"] for x in pair} == {a["id"], b["id"]}
+    [group] = duplicates([a, c], set(), {pair_key(a["id"], c["id"])})
+    assert (group["ids"], group["reasons"]) == ([a["id"], c["id"]], ["chosen"])
+    # One of them is gone.
+    assert duplicates([a], set(), {pair_key(a["id"], c["id"])}) == []
+
+
+def test_same_number_is_always_listed():
+    a = contact(1, "Laura Alt", ["0171 1234567"], source={"entry_id": "a"})
+    b = contact(2, "Timo Bach", ["+49 171 1234567"], source={"entry_id": "a"})
+    [group] = duplicates([a, b], set())
+    assert (group["ids"], group["reasons"]) == ([a["id"], b["id"]], ["phone"])
+    assert group["score"] < 1
+    assert duplicates([a, b], {pair_key(a["id"], b["id"])}) == []
+
+    # The other account's Laura has another name by now.
+    other = contact(3, "Laura Neu", ["0171 1234567"], source={"entry_id": "b"})
+    [found] = account_differences([a, other], {"a", "b"}, set())
+    assert found["score"] < 1
+    # Nobody's photo is offered to someone who only shares the number,
+    other |= {"photo": "https://x/p", "own_photo": True}
+    assert photo_suggestions([a, other]) == []
+    # and nobody becomes one entry with them.
+    assert same_people([a, other], set()) == []
+    # Timo is in the other account himself, so there he is not taken for Laura.
+    timo = contact(4, "Timo Bach", ["0171 1234567"], source={"entry_id": "b"})
+    pairs = [
+        {s["contact_id"] for s in g["sides"]}
+        for g in account_differences([a, b, other, timo], {"a", "b"}, set())
+    ]
+    assert pairs == [{a["id"], other["id"]}]
+
+
+def test_same_number_does_not_join_groups():
+    a = contact(1, "Erika Muster", ["0171 1234567"])
+    b = contact(2, "Erika Muster", ["0171 1234567"])
+    c = contact(3, "Max Muster", ["0171 1234567"])
+    [group] = duplicates([a, b, c], set())
+    assert group["ids"] == [a["id"], b["id"]]
+    # One number each with two others, and another birthday
+    b = contact(2, "Nina Muster", ["0171 1234567", "030 5555555"], [], (1980, 1, 2))
+    c = contact(3, "Max Muster", ["030 5555555"], [], (1990, 1, 2))
+    assert [g["ids"] for g in duplicates([a, b, c], set())] == [
+        [a["id"], b["id"]],
+        [b["id"], c["id"]],
+    ]
+
+
+def test_second_first_name():
+    a = contact(1, "Armin Leonhard Muster", birthday=(2019, 4, 27))
+    a |= {
+        "given_name": "Armin Leonhard",
+        "family_name": "Muster",
+        "source": {"entry_id": "a"},
+    }
+    b = contact(2, "Armin Muster", birthday=(2019, 4, 27), source={"entry_id": "b"})
+    [found] = account_differences([a, b], {"a", "b"}, set())
+    assert found["differs"] == {"name": ["Armin Leonhard Muster", "Armin Muster"]}
+    assert same_people([a, b], set(), only_identical=True) == []
+    # Two different ones are two people.
+    b = contact(2, "Armin Paul Muster", source={"entry_id": "b"})
+    b |= {"given_name": "Armin Paul", "family_name": "Muster"}
+    assert account_differences([a, b], {"a", "b"}, set()) == []
+
+
+def test_typing_error_and_the_same_birthday():
+    a = contact(1, "Nicole Muster", birthday=(1990, 11, 24))
+    b = contact(2, "Nicole Mustr", birthday=(0, 11, 24))
+    [group] = duplicates([a, b], set())
+    assert group["reasons"] == ["similar_name", "birthday"]

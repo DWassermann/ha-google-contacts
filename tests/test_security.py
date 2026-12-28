@@ -13,9 +13,11 @@ import yaml
 from homeassistant.components import websocket_api
 
 from custom_components.google_contacts_sync.const import DOMAIN
+from custom_components.google_contacts_sync.page import DATA_PAGE
 
 from .conftest import CONNECTIONS, GROUPS, person
 
+IBAN = "DE89370400440532013000"  # The well-known example
 ROOT = Path(__file__).parent.parent
 CODE = ROOT / "custom_components" / DOMAIN
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
@@ -29,8 +31,25 @@ WRITES = {
     "merge_preview": {"ids": ["people/c1", "people/c2"]},
     "merge": {"ids": ["people/c1", "people/c2"], "seen": {}},
     "dismiss": {"ids": ["people/c1", "people/c2"]},
+    "link": {"ids": ["people/c1", "people/c2"]},
     "ignore": {"key": f"keep:people/c1|people/c2:{'0' * 16}"},
     "undo": {"backup_id": "x"},
+    "address_search": {"query": "Musterweg 1"},
+    "address_complete": {},
+    "address_apply": {
+        "batch": "0" * 32,
+        "items": [
+            {
+                "contact_id": "people/c1",
+                "seen": "",
+                "original": "x",
+                "street": "",
+                "postal_code": "",
+                "city": "",
+            }
+        ],
+    },
+    "address_ignore": {"keys": [f"adr:people/c1:{'0' * 16}"]},
 }
 HOSTS = {
     "accounts.google.com",
@@ -40,6 +59,7 @@ HOSTS = {
     "oauth2.googleapis.com",
     "openidconnect.googleapis.com",
     "people.googleapis.com",
+    "photon.komoot.io",
     "www.googleapis.com",
 }
 
@@ -52,7 +72,11 @@ async def account(hass, aioclient_mock, make_entry):
         json={
             "connections": [
                 person(1, "Erika Muster", phoneNumbers=[{"value": "0171 1234567"}]),
-                person(2, "Max Muster"),
+                person(
+                    2,
+                    "Max Muster",
+                    userDefined=[{"key": "IBAN", "value": IBAN}],
+                ),
             ],
             "nextSyncToken": "private-sync-token",
         },
@@ -91,6 +115,52 @@ async def test_every_write_is_refused_to_others(
     assert aioclient_mock.call_count == calls
 
 
+async def test_ibans_only_for_those_who_can_edit(
+    hass, account, hass_ws_client, hass_admin_user
+):
+    async def seen():
+        client = await hass_ws_client(hass)
+        await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+        assert (await client.receive_json())["success"]
+        event = (await client.receive_json())["event"]
+        assert event["version"] == hass.data[DATA_PAGE].version
+        contacts = event["contacts"]
+        await client.send_json_auto_id({"type": f"{DOMAIN}/suggestions"})
+        return contacts, json.dumps(await client.receive_json())
+
+    contacts, _ = await seen()
+    assert IBAN in json.dumps(contacts)
+    # An action can be called by anyone, and its answer ends up in traces.
+    answer = await hass.services.async_call(
+        DOMAIN, "search", {"query": "max"}, blocking=True, return_response=True
+    )
+    assert len(answer["contacts"]) == 1
+    assert IBAN not in json.dumps(answer)
+
+    hass_admin_user.groups = []
+    contacts, suggestions = await seen()
+    assert len(contacts) == 2
+    assert IBAN not in json.dumps(contacts) + suggestions
+
+
+async def test_shared_account(hass, account, hass_ws_client, hass_admin_user):
+    hass_admin_user.groups = []
+    hass.states.async_set("person.joe", "home", {"user_id": hass_admin_user.id})
+    hass.states.async_set("person.eve", "home", {"user_id": "someone else"})
+    client = await hass_ws_client(hass)
+    for editors, allowed in ((["person.eve"], False), (["person.joe"], True)):
+        hass.config_entries.async_update_entry(account, options={"editors": editors})
+        await hass.async_block_till_done()
+        await client.send_json_auto_id(
+            {
+                "type": f"{DOMAIN}/dismiss",
+                "entry_id": account.entry_id,
+                "ids": ["people/c1", "people/c2"],
+            }
+        )
+        assert (await client.receive_json())["success"] is allowed
+
+
 async def test_nobody_is_let_in_without_signing_in(hass, account, hass_client_no_auth):
     client = await hass_client_no_auth()
     # The page itself is public, like all of Home Assistant's frontend, and holds no data.
@@ -108,7 +178,14 @@ async def test_nothing_personal_in_states_or_logs(hass, account, caplog):
     ours = "\n".join(
         r.getMessage() for r in caplog.records if r.name.startswith("custom_components")
     )
-    for private in ("Erika", "0171", "token-jane", "private-sync-token", "refresh"):
+    for private in (
+        "Erika",
+        "0171",
+        IBAN,
+        "token-jane",
+        "private-sync-token",
+        "refresh",
+    ):
         assert private not in states
         assert private not in ours
 
