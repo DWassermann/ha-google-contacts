@@ -699,6 +699,9 @@ class ContactsPanel extends HTMLElement {
     } catch (e) { this._say(this.tx("failed", { m: e.message || e.code }), 6000); } finally { this._syncing = false; b.classList.remove("turn"); b.removeAttribute("aria-busy"); }
   }
   async _takePhoto(s) {
+    const c = this.get(s.entry_id + "/" + s.contact_id);
+    // Keep the photo that gets replaced, so that this can be undone
+    if (c?.own_photo && !(await this._ws("save", { entry_id: s.entry_id, contact_id: s.contact_id, seen: c.updated, changes: {}, backup: true }))) return;
     if (await this._ws("photo", { entry_id: s.entry_id, contact_id: s.contact_id, from: { entry_id: s.from_entry_id, contact_id: s.from_contact_id } })) { this._say(this.tx("saved")); this._suggest(); }
   }
   async _act(a, d, el) {

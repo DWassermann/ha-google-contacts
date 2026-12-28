@@ -176,14 +176,17 @@ def duplicates(
 
 
 def photo_suggestions(contacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Return contacts without their own photo whom another account has a photo of."""
+    """Return contacts of whom another account has a different photo.
+
+    One that would replace a photo is suggested only if it is known to be different.
+    """
     result = []
     for a, b in _candidates(contacts):
         for one, two in ((contacts[a], contacts[b]), (contacts[b], contacts[a])):
             if (
-                not one["own_photo"]
-                and two["photo"]
-                and one["photo"] != two["photo"]
+                two["photo"]
+                and _same_photo(one, two) is not True
+                and (not one["own_photo"] or _same_photo(one, two) is False)
                 and one["source"]["entry_id"] != two["source"]["entry_id"]
                 and compare(one, two)[0]
             ):
@@ -320,7 +323,7 @@ def missing_from(
     if (
         other["photo"]
         and other["photo"] != contact["photo"]
-        and (not contact["own_photo"] or _newer_photo(contact, other))
+        and (not contact["photo"] or _newer_photo(contact, other))
     ):
         result["photo"] = other["photo"]
     return result
@@ -337,15 +340,22 @@ def differences(one: dict[str, Any], two: dict[str, Any]) -> dict[str, list[str]
     ):
         if all(values) and values[0] != values[1]:
             result[field] = values
+    # One of them can be the photo that the person chose for their Google account.
     if (
-        one["own_photo"]
-        and two["own_photo"]
+        _two_photos(one, two)
         and not _newer_photo(one, two)
         and not _newer_photo(two, one)
         and _same_photo(one, two) is False
     ):
         result["photo"] = [one["photo"], two["photo"]]
     return result
+
+
+def _two_photos(one: dict[str, Any], two: dict[str, Any]) -> bool:
+    """Return whether both show a photo, and at least one was set on the contact."""
+    return bool(
+        one["photo"] and two["photo"] and (one["own_photo"] or two["own_photo"])
+    )
 
 
 def _same_photo(one: dict[str, Any], two: dict[str, Any]) -> bool | None:
@@ -356,7 +366,11 @@ def _same_photo(one: dict[str, Any], two: dict[str, Any]) -> bool | None:
     if None in ids:
         return None
     # A copy is as old as its original.
-    return ids[0] == ids[1] or 0 < one["photo_time"] == two["photo_time"]
+    return ids[0] == ids[1] or (
+        one["own_photo"]
+        and two["own_photo"]
+        and 0 < one["photo_time"] == two["photo_time"]
+    )
 
 
 def identical(
@@ -370,7 +384,7 @@ def identical(
         not missing_from(one, two, relations)
         and not missing_from(two, one, relations)
         and not differences(one, two)
-        and not (one["own_photo"] and two["own_photo"] and not _same_photo(one, two))
+        and not (_two_photos(one, two) and not _same_photo(one, two))
     )
 
 

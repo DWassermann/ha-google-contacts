@@ -144,6 +144,35 @@ async def test_newer_photo_wins(freezer, googles, page):
     assert await page.conflicts() == {}
 
 
+async def test_photo_of_the_google_account(googles, page):
+    """What the person chose for their account can replace one's own photo."""
+    jane, john, _ = googles
+    a, b = jane.add("Erika Muster"), john.add("Erika Muster")
+    put(jane, a, ONE)
+    put(john, b, TWO)
+    john.people[b]["photos"][0]["metadata"] = {
+        "primary": True,
+        "source": {"type": "PROFILE"},
+    }
+
+    async def offers():
+        await page.sync()
+        found = await page.send("suggestions")
+        return (
+            {s["contact_id"] for s in found["photos"]},
+            [list(x["differs"]) for x in found["accounts"]],
+            len(found["identical"]),
+        )
+
+    assert not page.entries
+    assert await offers() == ({a, b}, [["photo"]], 0)
+    assert await page.conflicts() == {}
+    await page.copy(0, a, 1, b)
+    assert photo(jane, a) == TWO + b"'"
+    # Now both show the same, so there is nothing left to suggest.
+    assert await offers() == (set(), [], 1)
+
+
 async def test_age_unknown_at_first(freezer, googles, page):
     jane, john, _ = googles
     a, b = jane.add("Erika Muster"), john.add("Erika Muster")

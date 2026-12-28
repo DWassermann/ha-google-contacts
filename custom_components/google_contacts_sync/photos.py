@@ -169,7 +169,7 @@ class PhotoLog:
             return False
         log = self._log.get(contact_id)
         seen = log["seen"] if log else []
-        url = contact["photo"] if contact["own_photo"] else None
+        url = contact["photo"]
         if url and all(s["url"] != url for s in seen):
             photo = await entry.runtime_data.api.async_download_photo(url)
             digest = hashlib.sha256(photo).hexdigest()
