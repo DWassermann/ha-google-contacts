@@ -35,7 +35,7 @@ Suggesting photos from Google Photos isn't possible: since March 2025, Google no
 You need Home Assistant 2026.10 or newer and HACS, or its successor, the Marketplace.
 
 1. Add `https://github.com/DWassermann/ha-google-contacts` as a custom repository of the type **Integration**.
-2. Download **Google Contacts Sync** and restart Home Assistant.
+2. Download **Google Contacts Sync** and restart Home Assistant. Restart after updates as well. If an update changes nothing but the contacts page, the new page already appears before that.
 
 New versions show up as updates there. Each one is released only after all tests and security checks have passed.
 

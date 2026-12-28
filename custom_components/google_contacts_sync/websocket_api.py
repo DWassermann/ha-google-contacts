@@ -19,7 +19,6 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
-from homeassistant.loader import async_get_loaded_integration
 
 from . import phones, relations
 from .addresses import DATA_SEARCH, ignore_key, proposals
@@ -36,6 +35,7 @@ from .contact import without_ibans
 from .coordinator import ContactsConfigEntry
 from .geocode import DATA_GEOCODER, SIGNAL_GEOCODED
 from .matching import account_differences, duplicates, photo_suggestions, same_people
+from .page import DATA_PAGE
 from .photos import DATA_PHOTOS
 from .writer import DATA_JOURNAL, ChangedMeanwhile, Writer
 
@@ -180,7 +180,7 @@ def ws_subscribe(
         nonlocal last
         event = {
             # A page that was open during an update is an old one, and loads itself again.
-            "version": str(async_get_loaded_integration(hass, DOMAIN).version),
+            "version": hass.data[DATA_PAGE].version,
             "photos": hass.data[DATA_PHOTOS].revision,
             "contacts": [
                 c if _can_edit(hass, connection, e) else without_ibans(c)
@@ -357,6 +357,7 @@ async def ws_suggestions(
     msg: dict[str, Any],
 ) -> None:
     """Return duplicates, photos from other accounts, and what can be undone."""
+    await hass.data[DATA_PAGE].async_refresh()
     entries = [e for e in _entries(hass) if _can_edit(hass, connection, e)]
     journal = hass.data[DATA_JOURNAL]
     own = {e.entry_id for e in entries}

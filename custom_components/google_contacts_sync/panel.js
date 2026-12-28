@@ -59,7 +59,7 @@ const CODES = { DE: 49, AT: 43, CH: 41, LI: 423, LU: 352, NL: 31, BE: 32, FR: 33
 const compact = (v) => v.replace(/[\s-]/g, "").toUpperCase(), grouped = (v) => compact(v).replace(/(.{4})(?=.)/g, "$1 ");
 // The two check digits catch almost every typing error.
 const isIban = (v) => /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(v) && (!v.startsWith("DE") || v.length === 22) && [...(v.slice(4) + v.slice(0, 4))].reduce((r, x) => (r * (x > "9" ? 100 : 10) + parseInt(x, 36)) % 97, 0) === 1;
-const VERSION = new URL(import.meta.url).searchParams.get("v");
+const VERSION = "__VERSION__";
 const PAYPAL = "https://www.paypal.com/myaccount/transfer/homepage", isPayPal = (e) => (e.type || "").trim().toLowerCase() === "paypal";
 const NETS = [["instagram.com", "Instagram", "instagram"], ["linkedin.com", "LinkedIn", "linkedin"], ["facebook.com", "Facebook", "facebook"], ["xing.com", "Xing", "account-tie-outline"], ["youtube.com", "YouTube", "youtube"], ["github.com", "GitHub", "github"], ["tiktok.com", "TikTok", "music-note"], ["t.me", "Telegram", "send"], ["x.com", "X", "twitter"], ["twitter.com", "X", "twitter"], ["snapchat.com", "Snapchat", "snapchat"], ["paypal.me", "PayPal", "wallet-outline"]];
 const keyOf = (c) => c.source.entry_id + "/" + c.id;
