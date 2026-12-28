@@ -515,3 +515,20 @@ def test_copy_iban_and_relationship(page):
             {"value": "Stephanie Muster", "type": "spouse"},
         ],
     }
+
+
+def test_replacing_a_photo_can_be_undone(page):
+    page.evaluate(
+        """() => {
+      const P = document.querySelector("google-contacts-sync-panel");
+      P.sug.photos = [{ entry_id: "b", contact_id: "people/c2", from_entry_id: "a", from_contact_id: "people/c1", photo: "https://photos.test/9=s100" }];
+      window.accounts[1].can_edit = true;
+      window.contacts = [contact(2, "b", "Max", "Beispiel", { photo: "https://photos.test/2=s100", own_photo: true })];
+      push();
+      P._takePhoto(P.sug.photos[0]);
+    }"""
+    )
+    expect(page.locator(".toast")).to_have_text("Saved")
+    assert last(page, "save")["backup"] is True
+    assert last(page, "save")["changes"] == {}
+    assert last(page, "photo")["from"] == {"entry_id": "a", "contact_id": "people/c1"}
