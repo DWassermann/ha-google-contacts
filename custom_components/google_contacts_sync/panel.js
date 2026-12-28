@@ -2,7 +2,7 @@
 const D = "google_contacts_sync";
 const TEXT = {
   en: {
-    search: "Search contacts", all: "All", noPhoto: "No photo", ibans: "IBAN", addIban: "Add IBAN", ibanCopied: "IBAN copied", ibanBad: "Please check this IBAN: {m}", paypal: "PayPal", ppCopied: "{m} copied. Paste it as the recipient in PayPal.", ppType: "Enter {m} as the recipient in PayPal.", alreadySame: "Nothing left to synchronize here.", notYours: "You may not change {who}’s account, so nothing can be copied there. An administrator can allow it in the options of that account.", pName: "Name", isDifferent: "different", both: "Leave both", differs: "Which one is right for both?", undoSync: "Synchronized", acTitle: "Compare accounts", acHint: "These people are in both accounts, but not with the same details. Once both are the same, they become one entry in the list. Relationships count if both people are in both accounts. Notes and labels stay private.", acCheck: "Synchronize", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Synchronize {n} details", copy1: "Synchronize 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …", notWith: "Not in {who}’s contacts", takeC: "Add", taken: "Added to {who}’s contacts", twice: "{who} already has a contact named {name}. Add another one?", takenNote: "Notes and labels are not copied.", noPic: "Added, but without the photo.",
+    search: "Search contacts", all: "All", noPhoto: "No photo", ibans: "IBAN", addIban: "Add IBAN", ibanCopied: "IBAN copied", ibanBad: "Please check this IBAN: {m}", paypal: "PayPal", ppCopied: "{m} copied. Paste it as the recipient in PayPal.", ppType: "Enter {m} as the recipient in PayPal.", alreadySame: "Nothing left to synchronize here.", notYours: "You may not change {who}’s account, so nothing can be copied there. An administrator can allow it in the options of that account.", pName: "Name", isDifferent: "different", both: "Leave both", differs: "Which one is right for both?", undoSync: "Synchronized", acTitle: "Compare accounts", acHint: "These people are in both accounts, but not with the same details. Once both are the same, they become one entry in the list. Relationships count if both people are in both accounts. Notes and labels stay private.", acCheck: "Synchronize", keep: "Leave as is", lacks: "Missing for {who}", copyN: "Synchronize {n} details", applyN: "Apply {n} changes", apply1: "Apply 1 change", dropIt: "Remove", redoIt: "Set anew", goneAt: "Will be removed for {who}", newBoth: "New for both", newVal: "Something else for both", dropBoth: "Remove for both", syncHint: "Tick what both should have. With the pencil you set it anew for both, with the bin you remove it. All of it can be undone under “Tidy up”.", noValue: "Please fill in the new entry.", copy1: "Synchronize 1 detail", photoShort: "Photo", newPhoto: "Newer photo for {who}", newPhotoOf: "Newer photo from {who}", outdated: "New for {who}", replaces: "Replaces the previous one", none: "No contacts found", loading: "Loading contacts …", compares: "Comparing contacts …", notWith: "Not in {who}’s contacts", takeC: "Add", taken: "Added to {who}’s contacts", twice: "{who} already has a contact named {name}. Add another one?", takenNote: "Notes and labels are not copied.", noPic: "Added, but without the photo.",
     noAccount: "No Google account is connected yet. Add one under Settings > Devices & services.",
     lost: "The contacts could not be loaded.", retry: "Try again",
     call: "Call", message: "Message", email: "Email", route: "Map", edit: "Edit", remove: "Delete", back: "Back", menu: "Menu", add: "New contact",
@@ -20,7 +20,7 @@ const TEXT = {
     changed_meanwhile: "The contact was changed somewhere else in the meantime. Please check it again.", google_error: "Google did not accept the change: {m}", failed: "That didn't work: {m}", badPhoto: "This picture could not be read.", badDate: "Please check the birthday.", empty: "Please enter a name, a phone number or an email address.", discard: "Discard your changes?", yes: "Discard",
   },
   de: {
-    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", ibans: "IBAN", addIban: "IBAN hinzufügen", ibanCopied: "IBAN kopiert", ibanBad: "Bitte prüfe diese IBAN: {m}", paypal: "PayPal", ppCopied: "{m} kopiert. Füge sie in PayPal als Empfänger ein.", ppType: "Gib in PayPal {m} als Empfänger ein.", alreadySame: "Hier gibt es nichts mehr zu synchronisieren.", notYours: "Das Konto von {who} darfst du nicht ändern, deshalb lässt sich nichts dorthin übernehmen. Ein Administrator kann es in den Optionen des Kontos erlauben.", pName: "Name", isDifferent: "verschieden", both: "Beide so lassen", differs: "Was gilt für beide?", undoSync: "Synchronisiert", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber nicht mit denselben Angaben. Sobald beide gleich sind, werden sie in der Liste zu einem Eintrag. Beziehungen zählen mit, wenn beide Personen in beiden Konten stehen. Notizen und Labels bleiben privat.", acCheck: "Synchronisieren", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben synchronisieren", copy1: "1 Angabe synchronisieren", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …", notWith: "Fehlt in den Kontakten von {who}", takeC: "Übernehmen", taken: "In die Kontakte von {who} übernommen", twice: "{who} hat schon einen Kontakt namens {name}. Trotzdem noch einen anlegen?", takenNote: "Notizen und Labels werden nicht mitkopiert.", noPic: "Übernommen, aber ohne das Foto.",
+    search: "Kontakte suchen", all: "Alle", noPhoto: "Ohne Foto", ibans: "IBAN", addIban: "IBAN hinzufügen", ibanCopied: "IBAN kopiert", ibanBad: "Bitte prüfe diese IBAN: {m}", paypal: "PayPal", ppCopied: "{m} kopiert. Füge sie in PayPal als Empfänger ein.", ppType: "Gib in PayPal {m} als Empfänger ein.", alreadySame: "Hier gibt es nichts mehr zu synchronisieren.", notYours: "Das Konto von {who} darfst du nicht ändern, deshalb lässt sich nichts dorthin übernehmen. Ein Administrator kann es in den Optionen des Kontos erlauben.", pName: "Name", isDifferent: "verschieden", both: "Beide so lassen", differs: "Was gilt für beide?", undoSync: "Synchronisiert", acTitle: "Konten abgleichen", acHint: "Diese Personen stehen in beiden Konten, aber nicht mit denselben Angaben. Sobald beide gleich sind, werden sie in der Liste zu einem Eintrag. Beziehungen zählen mit, wenn beide Personen in beiden Konten stehen. Notizen und Labels bleiben privat.", acCheck: "Synchronisieren", keep: "So lassen", lacks: "Fehlt bei {who}", copyN: "{n} Angaben synchronisieren", applyN: "{n} Änderungen übernehmen", apply1: "1 Änderung übernehmen", dropIt: "Entfernen", redoIt: "Neu festlegen", goneAt: "Wird bei {who} entfernt", newBoth: "Neu für beide", newVal: "Etwas anderes für beide", dropBoth: "Bei beiden entfernen", syncHint: "Hake an, was beide haben sollen. Mit dem Stift legst du es für beide neu fest, mit dem Papierkorb entfernst du es. Alles lässt sich unter „Aufräumen“ rückgängig machen.", noValue: "Bitte fülle den neuen Eintrag aus.", copy1: "1 Angabe synchronisieren", photoShort: "Foto", newPhoto: "Neueres Foto für {who}", newPhotoOf: "Neueres Foto von {who}", outdated: "Neu für {who}", replaces: "Ersetzt das bisherige", none: "Keine Kontakte gefunden", loading: "Kontakte werden geladen …", compares: "Kontakte werden verglichen …", notWith: "Fehlt in den Kontakten von {who}", takeC: "Übernehmen", taken: "In die Kontakte von {who} übernommen", twice: "{who} hat schon einen Kontakt namens {name}. Trotzdem noch einen anlegen?", takenNote: "Notizen und Labels werden nicht mitkopiert.", noPic: "Übernommen, aber ohne das Foto.",
     noAccount: "Es ist noch kein Google-Konto verbunden. Füge eins unter Einstellungen > Geräte & Dienste hinzu.",
     lost: "Die Kontakte konnten nicht geladen werden.", retry: "Erneut versuchen",
     call: "Anrufen", message: "Nachricht", email: "E-Mail", route: "Karte", edit: "Bearbeiten", remove: "Löschen", back: "Zurück", menu: "Menü", add: "Neuer Kontakt",
@@ -80,6 +80,7 @@ const CSS = `
 .pane .in{max-width:620px;margin:0 auto;padding:0 18px 48px}.head{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:6px 0 18px}.head h1{margin:12px 0 0;font-size:25px;line-height:31px;font-weight:600;overflow-wrap:anywhere}.head p{margin:0;color:var(--mute);overflow-wrap:anywhere}
 .ph{position:relative;border-radius:50%}.ph .cam{position:absolute;right:-2px;bottom:-2px;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:var(--acc);color:var(--text-primary-color,#fff);--mdc-icon-size:20px}
 .acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:18px}.act{min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:66px;border-radius:16px;background:var(--soft);color:inherit;text-decoration:none;font-size:12px;line-height:16px;font-weight:500;--mdc-icon-size:22px;text-align:center}.act.off{opacity:.35;pointer-events:none}
+.det+.det{border-top:1px solid var(--line)}.det .li{padding-right:6px}.det .ib+.ib{margin-left:-10px}.redo+.li{border-top:1px solid var(--line)}.det.gone .t>.x{text-decoration:line-through;opacity:.6}.redo{padding:2px 16px 12px}.redo [data-a=dropVal]{display:none}.redo .val,.redo .three{margin-bottom:0}.redo .val:not(.one){grid-template-columns:minmax(0,1fr) 130px}.redo .adr{border:0;padding:0;margin:0}
 .duo{display:flex;align-items:center;gap:4px}.duo .row{flex:1;min-width:0}
 .acts.six{grid-template-columns:repeat(3,minmax(0,1fr))}
 .box{border:1px solid var(--line);border-radius:16px;background:var(--card-background-color);margin-bottom:14px;overflow:hidden}.li{display:flex;align-items:center;gap:14px;min-height:54px;padding:9px 16px;color:inherit;text-decoration:none;width:100%;text-align:left;--mdc-icon-size:21px}.li+.li{border-top:1px solid var(--line)}.in .li>input,.dlg .li>input{flex:none;width:21px;height:21px;min-height:0;margin:0;accent-color:var(--acc)}label.li{cursor:pointer}.li>ha-icon{flex:none;color:var(--mute)}.li .t{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-line}.li small{display:block;font-size:13px;line-height:17px;color:var(--mute)}
@@ -391,15 +392,19 @@ class ContactsPanel extends HTMLElement {
     const known = ["", ...TYPES[k]], all = known.includes(v.type || "") ? known : [...known, v.type];
     return `<div class="val" data-v="${k}"><input value="${esc(v.value)}" aria-label="${this.tx(k)}" ${k === "phones" ? 'type="tel"' : k === "emails" ? 'type="email" autocapitalize="off"' : k === "links" ? 'type="url" autocapitalize="off" placeholder="instagram.com/…"' : `placeholder="${this.tx("relFind")}" autocomplete="off" autocorrect="off" spellcheck="false"`}><select aria-label="${this.tx("labels")}">${all.map((t) => `<option value="${esc(t)}"${t === (v.type || "") ? " selected" : ""}>${esc(t ? this.type(t) : this.tx("noType"))}</option>`).join("")}</select><button class="ib" data-a="dropVal" aria-label="${this.tx("remove")}">${icon("close")}</button>${k === "relations" ? '<div class="hints"></div>' : ""}</div>`;
   }
+  _bdayFields(b) {
+    const y = b && !b.startsWith("-") ? b.slice(0, 4) : "";
+    return `<div class="three f"><select name="bd" aria-label="${this.tx("day")}"><option value="">${this.tx("day")}</option>${[...Array(31)].map((_, i) => `<option${b && +b.slice(-2) === i + 1 ? " selected" : ""}>${i + 1}</option>`).join("")}</select><select name="bm" aria-label="${this.tx("month")}"><option value="">${this.tx("month")}</option>${[...Array(12)].map((_, i) => `<option value="${i + 1}"${b && +b.slice(-5, -3) === i + 1 ? " selected" : ""}>${esc(new Date(2000, i, 1).toLocaleDateString(this._h.language, { month: "long" }))}</option>`).join("")}</select><input name="by" inputmode="numeric" maxlength="4" placeholder="${this.tx("year")}" aria-label="${this.tx("year")}" value="${y}"></div>`;
+  }
   _editView(v) {
     if (v.done) return; v.done = true;
     const c = v.k ? this.get(v.k) : { phones: [{ value: "", type: "mobile" }], emails: [], addresses: [], links: [], relations: [], ibans: [], birthday: "" }, f = (k) => `<label class="f"><span>${this.tx(k)}</span><input name="${k}" value="${esc(c[k] || "")}" autocomplete="off"></label>`;
-    v.c = structuredClone(c); const b = c.birthday || "", y = b && !b.startsWith("-") ? b.slice(0, 4) : "", can = this.accounts.filter((a) => a.can_edit);
+    v.c = structuredClone(c); const b = c.birthday || "", can = this.accounts.filter((a) => a.can_edit);
     const many = (k, add) => `<span class="lab">${this.tx(k)}</span>${k === "relations" ? `<p class="note">${esc(this.tx("relHint", { who: c.given_name || c.name || "…" }))}</p>` : ""}<div data-l="${k}">${c[k].map((x) => (k === "addresses" ? this._addr(x) : this._val(k, x))).join("")}</div><button class="more" data-a="addVal" data-f="${k}">${icon("plus")}${this.tx(add)}</button>`;
     this.$pane.innerHTML = this._top(`<button class="btn p" data-a="save">${this.tx("save")}</button>`) + `<div class="in"><h2>${this.tx(v.k ? "edit" : "add")}</h2>
       ${!v.k && can.length > 1 ? `<label class="f"><span>${this.tx("account")}</span><select name="entry">${can.map((a) => `<option value="${esc(a.entry_id)}"${this._h.states[a.person]?.attributes.user_id === this._h.user?.id ? " selected" : ""}>${esc(this.who(a.entry_id))}</option>`).join("")}</select></label>` : ""}
       <div class="two">${f("given_name")}${f("family_name")}</div>${many("phones", "addPhone")}${many("emails", "addEmail")}${many("addresses", "addAddress")}${many("relations", "addRelation")}${many("links", "addLink")}${many("ibans", "addIban")}
-      <span class="lab">${this.tx("birthday")}</span><div class="three f"><select name="bd" aria-label="${this.tx("day")}"><option value="">${this.tx("day")}</option>${[...Array(31)].map((_, i) => `<option${b && +b.slice(-2) === i + 1 ? " selected" : ""}>${i + 1}</option>`).join("")}</select><select name="bm" aria-label="${this.tx("month")}"><option value="">${this.tx("month")}</option>${[...Array(12)].map((_, i) => `<option value="${i + 1}"${b && +b.slice(-5, -3) === i + 1 ? " selected" : ""}>${esc(new Date(2000, i, 1).toLocaleDateString(this._h.language, { month: "long" }))}</option>`).join("")}</select><input name="by" inputmode="numeric" maxlength="4" placeholder="${this.tx("year")}" aria-label="${this.tx("year")}" value="${y}"></div><p class="age"></p><button class="more" data-a="noBday">${icon("close")}${this.tx("noBirthday")}</button>
+      <span class="lab">${this.tx("birthday")}</span>${this._bdayFields(b)}<p class="age"></p><button class="more" data-a="noBday">${icon("close")}${this.tx("noBirthday")}</button>
       <label class="f"><span>${this.tx("aliases")}</span><input name="aliases" value="${esc((c.aliases || []).join(", "))}" autocomplete="off" aria-describedby="ah"></label><p class="note" id="ah">${this.tx("aliasHint")}</p><span class="lab">${this.tx("company")}</span><div class="f co"><input name="company" value="${esc(c.company || "")}" autocomplete="off" aria-label="${this.tx("company")}"><div class="hints"></div></div>${f("job_title")}<label class="f"><span>${this.tx("note")}</span><textarea name="note">${esc(c.note || "")}</textarea></label></div>`;
     const box = this.$pane.querySelector(".in"), age = () => { const d = this._bday(), e = box.querySelector(".age"); e.textContent = d ? this.date(d) : d === "" ? "" : this.tx("noYear"); box.querySelector("[data-a=noBday]").hidden = d === ""; };
     box.addEventListener("focusin", (e) => {
@@ -628,38 +633,109 @@ class ContactsPanel extends HTMLElement {
     if (l.some((c) => !c)) return this._close();
     v.seen = l.map((c) => c.updated);
     const newer = (d, i) => d.k === "photo" && v.s.sides[i].newer_photo;
-    const line = (d, i, n) => `<label class="li"><input type="checkbox" checked data-s="${i}" data-n="${n}">${newer(d, i) ? this.avatar(l[i], 52) + icon("arrow-right") : ""}${d.k === "photo" ? this.avatar({ name: l[i].name, photo: d.v }, 52) : icon(I[d.k])}<span class="t">${esc(newer(d, i) ? this.tx("newPhotoOf", { who: this.who(v.s.sides[1 - i].entry_id) }) : d.k === "photo" ? this.tx("photoShort") : d.k === "birthday" ? this.date(d.v) : d.k === "ibans" ? grouped(d.v) : d.v.value ?? d.v)}${newer(d, i) ? `<small>${this.tx("replaces")}</small>` : ""}${d.v.type ? `<small>${esc(this.type(d.v.type))}</small>` : ""}</span></label>`;
-    this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("acTitle")}</h2>${l.map((c) => `<div class="duo">${this.row(c, "openHere")}${this._pen(c)}</div>`).join("")}`
+    // Removing and setting anew also change the account that has it, so that one has to be editable too.
+    const tools = (d, i) => {
+      const y = l[1 - i], b = (a, ic, t) => `<button class="ib" data-a="${a}" aria-pressed="false" aria-label="${this.tx(t)}">${icon(ic)}</button>`;
+      if (!this.account(y.source.entry_id).can_edit || newer(d, i) || this._where(y, l[i], d) < 0) return "";
+      return (d.k === "photo" ? "" : b("redo", "pencil-outline", "redoIt")) + b("drop", "trash-can-outline", "dropIt");
+    };
+    const line = (d, i, n) => `<div class="det" data-s="${i}" data-n="${n}"><label class="li"><input type="checkbox" checked data-s="${i}" data-n="${n}">${newer(d, i) ? this.avatar(l[i], 52) + icon("arrow-right") : ""}${d.k === "photo" ? this.avatar({ name: l[i].name, photo: d.v }, 52) : icon(I[d.k])}<span class="t"><span class="x">${esc(newer(d, i) ? this.tx("newPhotoOf", { who: this.who(v.s.sides[1 - i].entry_id) }) : d.k === "photo" ? this.tx("photoShort") : d.k === "birthday" ? this.date(d.v) : d.k === "ibans" ? grouped(d.v) : d.v.value ?? d.v)}</span>${newer(d, i) ? `<small>${this.tx("replaces")}</small>` : ""}${d.v.type ? `<small>${esc(this.type(d.v.type))}</small>` : ""}<small class="will" hidden></small></span>${tools(d, i)}</label></div>`;
+    this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("acTitle")}</h2><p class="note">${this.tx("syncHint")}</p>${l.map((c) => `<div class="duo">${this.row(c, "openHere")}${this._pen(c)}</div>`).join("")}`
       + v.s.sides.map((x, i) => { const m = this._lack(x.missing); return m.length ? `<h2>${esc(this.tx(x.newer_photo ? "outdated" : "lacks", { who: this.who(x.entry_id) }))}</h2><div class="box">${m.map((d, n) => line(d, i, n)).join("")}</div>` : ""; }).join("")
       + l.filter((c) => !this.account(c.source.entry_id).can_edit).map((c) => `<p class="note">${esc(this.tx("notYours", { who: this.who(c.source.entry_id) }))}</p>`).join("") + this._choices(v, l) + `<div class="btns"><button class="btn p" data-a="copy"></button><button class="btn" data-a="close">${this.tx("cancel")}</button></div></div>`;
-    const b = this.$pane.querySelector("[data-a=copy]"), num = () => { const n = this.$pane.querySelectorAll("input:checked:not([value=both])").length; b.textContent = this.tx(n === 1 ? "copy1" : "copyN", { n }); b.disabled = !n; };
+    const b = this.$pane.querySelector("[data-a=copy]"), num = v.num = () => {
+      this.$pane.querySelectorAll(".redo[data-new]").forEach((e) => { e.hidden = !this.$pane.querySelector(`[name="dif-${e.dataset.new}"][value=new]`)?.checked; });
+      const own = this.$pane.querySelectorAll(".det.gone, .det.anew, input[value=new]:checked, input[value=drop]:checked").length, n = own + this.$pane.querySelectorAll("input:checked:not([value=both]):not([value=new]):not([value=drop])").length;
+      b.textContent = this.tx(own ? (n === 1 ? "apply1" : "applyN") : n === 1 ? "copy1" : "copyN", { n }); b.disabled = !n;
+    };
     this.$pane.querySelector(".in").onchange = num; num();
+  }
+  // Where a contact has what the other one lacks: its place in the list, 0 for a single detail, or -1
+  _where(y, x, { k, v }) {
+    if (k === "photo") return y.own_photo ? 0 : -1;
+    if (!Array.isArray(y[k])) return y[k] ? 0 : -1;
+    if (k !== "relations") return y[k].findIndex((o) => (o.value ?? o) === (v.value ?? v));
+    // Relationships are named the way the other account does.
+    return y[k].findIndex((o) => { const p = (o.type || "") === (v.type || "") && this.named(o.value, y.source.entry_id); return p && this.others(p).some((t) => t.source.entry_id === x.source.entry_id && t.name === v.value); });
+  }
+  // The fields for setting one detail anew
+  _redo(k, v) {
+    const f = (n, x) => `<label class="f"><span>${this.tx(n)}</span><input data-f="${n}" value="${esc(x || "")}" autocomplete="off"></label>`;
+    if (k === "name") return `<div class="two">${f("given_name", v.given_name)}${f("family_name", v.family_name)}</div>`;
+    if (k === "birthday") return this._bdayFields(v || "");
+    if (k === "addresses") return this._addr(v);
+    if (["company", "job_title", "aliases"].includes(k)) return f(k, v);
+    return k === "relations" ? this._val(k, v).replace("<input ", "<input readonly ") : this._val(k, v);
+  }
+  // What was entered there, or null with a message if it can't be used
+  _redone(e, k) {
+    const bad = (m, x) => { this._say(this.tx(m, x), 6000); return null; }, get = (n) => e.querySelector(`[data-f=${n}]`).value.trim();
+    if (k === "name") return get("given_name") || get("family_name") ? { given_name: get("given_name"), family_name: get("family_name") } : bad("noValue");
+    if (k === "birthday") return this._bday() || bad("badDate");
+    if (["company", "job_title", "aliases"].includes(k)) return get(k) || bad("noValue");
+    if (k === "addresses") { const o = { value: "" }; for (const p of e.querySelectorAll("[data-p]")) o[p.dataset.p] = p.value.trim(); return ["street", "extended", "postal_code", "city", "country"].some((p) => o[p]) ? o : bad("noValue"); }
+    const row = e.querySelector(".val"), x = row.children[0].value.trim(); if (!x) return bad("noValue");
+    if (k === "ibans") return isIban(compact(x)) ? compact(x) : bad("ibanBad", { m: x });
+    return { value: x, type: row.children[1].value };
+  }
+  // Remove a detail, or set it anew. Tapping again takes that back.
+  _mark(el, how) {
+    const e = el.closest(".det"), v = this.view, i = +e.dataset.s, d = this._lack(v.s.sides[i].missing)[+e.dataset.n], on = !e.classList.contains(how), c = e.querySelector("input[type=checkbox]"), w = e.querySelector(".will");
+    e.querySelector(".redo")?.remove(); e.classList.remove("gone", "anew"); e.querySelectorAll("[aria-pressed]").forEach((b) => { b.setAttribute("aria-pressed", "false"); b.classList.remove("on"); });
+    c.checked = !on; c.disabled = on; w.hidden = !on;
+    if (on) {
+      e.classList.add(how); el.classList.add("on"); el.setAttribute("aria-pressed", "true");
+      w.textContent = how === "anew" ? this.tx("newBoth") : this.tx("goneAt", { who: this.who(v.s.sides[1 - i].entry_id) });
+      if (how === "anew") { e.insertAdjacentHTML("beforeend", `<div class="redo">${this._redo(d.k, d.v)}</div>`); e.querySelector(".redo input:not([readonly]), .redo select").focus({ preventScroll: true }); }
+    }
+    v.num();
   }
   // What both have, but differently: one of them for both, first of all what the user's own account says
   _choices(v, l) {
-    const own = this.mine(l[1]) > this.mine(l[0]) ? 1 : 0, can = l.map((c) => this.account(c.source.entry_id).can_edit);
+    const own = this.mine(l[1]) > this.mine(l[0]) ? 1 : 0, can = l.map((c) => this.account(c.source.entry_id).can_edit), more = (k, x, t, ok) => ok ? `<label class="li"><input type="radio" name="dif-${k}" value="${x}"><span class="t">${this.tx(t)}</span></label>` : "";
     return Object.entries(v.s.differs || {}).map(([k, two]) => {
       const free = [0, 1].filter((i) => can[1 - i]);
       // Prefer the fuller one, such as "Jane Doe" over "Jane". With only one direction left, nothing is overwritten unless chosen.
       const has = (i) => k !== "photo" && fold(two[i]).split(/\s+/).every((w) => fold(two[1 - i]).split(/\s+/).includes(w)), on = free.length < 2 ? "both" : has(own) ? 1 - own : own;
       const show = (i) => k === "birthday" ? this.date(two[i]) : two[i], text = (i) => (k === "photo" ? this.avatar({ name: l[i].name, photo: two[i] }, 52) : "") + `<span class="t">${k === "photo" ? "" : esc(show(i))}<small>${esc(this.who(l[i].source.entry_id))}</small></span>`;
-      return `<h2>${esc(this.tx({ name: "pName", photo: "photoShort" }[k] || k))}</h2><p class="note">${this.tx("differs")}</p><div class="box">${free.map((i) => `<label class="li"><input type="radio" name="dif-${k}" value="${i}"${i === on ? " checked" : ""}>${text(i)}</label>`).join("")}<label class="li"><input type="radio" name="dif-${k}" value="both"${on === "both" ? " checked" : ""}><span class="t">${this.tx("both")}</span></label></div>`;
+      return `<h2>${esc(this.tx({ name: "pName", photo: "photoShort" }[k] || k))}</h2><p class="note">${this.tx("differs")}</p><div class="box">${free.map((i) => `<label class="li"><input type="radio" name="dif-${k}" value="${i}"${i === on ? " checked" : ""}>${text(i)}</label>`).join("")}${more(k, "new", "newVal", free.length > 1 && k !== "photo")}${free.length > 1 && k !== "photo" ? `<div class="redo" data-new="${k}" hidden>${this._redo(k, k === "name" ? l[own] : two[own])}</div>` : ""}${more(k, "drop", "dropBoth", free.length > 1 && k !== "name" && (k !== "photo" || l.every((c) => c.own_photo)))}<label class="li"><input type="radio" name="dif-${k}" value="both"${on === "both" ? " checked" : ""}><span class="t">${this.tx("both")}</span></label></div>`;
     }).join("");
   }
+  // Work out everything first, so that nothing is written if an entry can't be used.
   async _copy(v) {
-    const pick = [...this.$pane.querySelectorAll("input[type=radio]:checked:not([value=both])")].map((e) => [e.name.slice(4), +e.value]), on = [...this.$pane.querySelectorAll("input[type=checkbox]:checked")].map((e) => [+e.dataset.s, +e.dataset.n]);
-    for (const i of [0, 1]) {
-      const x = v.s.sides[i], y = v.s.sides[1 - i], c = this.get(x.entry_id + "/" + x.contact_id), all = this._lack(x.missing), ch = {}; let photo = false, over = false;
-      for (const [k, from] of pick) if (from !== i) { const o = this.get(y.entry_id + "/" + y.contact_id); over = true; if (k === "photo") photo = true; else if (k === "name") Object.assign(ch, { given_name: o.given_name, family_name: o.family_name }); else ch[k] = v.s.differs[k][from]; }
-      for (const [s, n] of on) {
-        if (s !== i) continue; const { k, v: d } = all[n];
-        if (k === "photo") { photo = true; over ||= x.newer_photo; } else if (k === "aliases" || k === "ibans") (ch[k] ||= [...c[k]]).push(d);
-        else if (typeof d === "object") (ch[k] ||= c[k].map((z) => ({ value: z.value, type: z.type || "" }))).push({ ...d, type: d.type || "" });
-        else ch[k] = d;
+    const q = (x) => [...this.$pane.querySelectorAll(x)], c = v.s.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id)); if (c.some((x) => !x)) return this._again();
+    const ch = [{}, {}], over = [false, false], photo = [null, null], plain = (z) => typeof z === "object" ? { value: z.value, type: z.type || "" } : z;
+    const list = (i, k) => (ch[i][k] ||= c[i][k].map(plain)), single = (i, k, x) => { if (k === "name") Object.assign(ch[i], x); else ch[i][k] = x; over[i] = true; };
+    for (const e of q("input[type=radio]:checked:not([value=both])")) {
+      const k = e.name.slice(4);
+      if (e.value === "new") { const x = this._redone(this.$pane.querySelector(`.redo[data-new="${k}"]`), k); if (x === null) return; single(0, k, x); single(1, k, x); }
+      else if (e.value === "drop") for (const i of [0, 1]) { if (k === "photo") { photo[i] = "drop"; over[i] = true; } else single(i, k, ""); }
+      else {
+        const from = +e.value, i = 1 - from;
+        if (k === "photo") { photo[i] = "copy"; over[i] = true; } else single(i, k, k === "name" ? { given_name: c[from].given_name, family_name: c[from].family_name } : v.s.differs[k][from]);
       }
-      const to = { entry_id: x.entry_id, contact_id: x.contact_id };
-      if ((over || Object.keys(ch).length) && !(await this._ws("save", { ...to, seen: v.seen[i], changes: ch, ...(over ? { backup: true } : {}) }))) return this._again();
-      if (photo && !(await this._ws("photo", { ...to, from: { entry_id: y.entry_id, contact_id: y.contact_id } }))) return this._again();
+    }
+    const gone = [new Map(), new Map()];
+    for (const e of q(".det")) {
+      const i = +e.dataset.s, o = 1 - i, x = v.s.sides[i], { k, v: d } = this._lack(x.missing)[+e.dataset.n], drop = e.classList.contains("gone"), anew = e.classList.contains("anew");
+      if (drop || anew) {
+        const n = anew ? this._redone(e.querySelector(".redo"), k) : null; if (anew && n === null) return;
+        if (k === "photo") { photo[o] = "drop"; over[o] = true; continue; }
+        if (!Array.isArray(c[o][k])) { for (const s of [0, 1]) if (anew || c[s][k]) single(s, k, n ?? ""); continue; }
+        const at = this._where(c[o], c[i], { k, v: d }), was = c[o][k][at]; if (at < 0) return this._again();
+        list(o, k); over[o] = true; if (!gone[o].has(k)) gone[o].set(k, new Set()); gone[o].get(k).add(at);
+        // In a relationship, only the kind is set anew. The name stays the one that each account uses.
+        if (anew) { ch[o][k][at] = k === "relations" ? { value: was.value, type: n.type } : k === "addresses" ? { ...n, original: was.value } : n; gone[o].get(k).delete(at); const have = list(i, k); if (!have.some((z) => !(k === "addresses") && fold(z.value ?? z) === fold(n.value ?? n))) have.push(n); }
+      } else if (e.querySelector("input[type=checkbox]").checked) {
+        if (k === "photo") { photo[i] = "copy"; over[i] ||= x.newer_photo; } else if (Array.isArray(c[i][k])) list(i, k).push(typeof d === "object" ? { ...d, type: d.type || "" } : d); else ch[i][k] = d;
+      }
+    }
+    // Only now, since taking something out moves everything after it
+    for (const i of [0, 1]) for (const [k, at] of gone[i]) ch[i][k] = ch[i][k].filter((_, n) => !at.has(n));
+    for (const i of [0, 1]) {
+      const x = v.s.sides[i], y = v.s.sides[1 - i], to = { entry_id: x.entry_id, contact_id: x.contact_id };
+      if ((over[i] || Object.keys(ch[i]).length) && !(await this._ws("save", { ...to, seen: v.seen[i], changes: ch[i], ...(over[i] ? { backup: true } : {}) }))) return this._again();
+      if (photo[i] && !(await this._ws("photo", { ...to, ...(photo[i] === "drop" ? { remove: true } : { from: { entry_id: y.entry_id, contact_id: y.contact_id } }) }))) return this._again();
     }
     this._say(this.tx("saved")); this._again();
   }
@@ -789,6 +865,8 @@ class ContactsPanel extends HTMLElement {
         if (await (a === "keep" ? this._ws("ignore", { entry_id, key: s.ignore }) : this._ws("dismiss", { entry_id, ids: s.sides.map((x) => x.contact_id) }))) this._suggest(); return;
       }
       case "copy": return this._copy(v);
+      case "drop": return this._mark(el, "gone");
+      case "redo": return this._mark(el, "anew");
       case "mergeWith": return this._go({ n: "pick", k: v.k, back: v });
       case "picked": return this._link(this.get(v.k), this.get(d.k));
       case "undo": if (await this._ws("undo", { entry_id: d.e, backup_id: d.u })) { this._say(this.tx("undone")); this._suggest(); } return;
