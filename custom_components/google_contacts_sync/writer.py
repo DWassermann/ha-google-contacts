@@ -50,17 +50,24 @@ class Journal:
         )
         self.backups: list[dict[str, Any]] = []
         self.dismissed: set[str] = set()
+        # Pairs that are the same person because the user said so
+        self.linked: set[str] = set()
 
     async def async_load(self) -> None:
         """Load the journal."""
         saved = await self._store.async_load() or {}
         self.backups = saved.get("backups", [])
         self.dismissed = set(saved.get("dismissed", []))
+        self.linked = set(saved.get("linked", []))
 
     async def async_save(self) -> None:
         """Write it to disk now, since a backup only counts once it is there."""
         await self._store.async_save(
-            {"backups": self.backups, "dismissed": sorted(self.dismissed)}
+            {
+                "backups": self.backups,
+                "dismissed": sorted(self.dismissed),
+                "linked": sorted(self.linked),
+            }
         )
 
     async def async_add(self, backup: dict[str, Any]) -> None:
@@ -70,8 +77,17 @@ class Journal:
 
     async def async_dismiss(self, ids: list[str]) -> None:
         """Remember that these are different people."""
-        self.dismissed |= {
-            pair_key(a, b) for i, a in enumerate(ids) for b in ids[i + 1 :]
+        pairs = {pair_key(a, b) for i, a in enumerate(ids) for b in ids[i + 1 :]}
+        self.dismissed |= pairs
+        self.linked -= pairs
+        await self.async_save()
+
+    async def async_link(self, one: str, two: str) -> None:
+        """Remember that these are the same person, whatever was said before."""
+        pair = pair_key(one, two)
+        self.linked.add(pair)
+        self.dismissed = {
+            d for d in self.dismissed if d != pair and not d.startswith(f"keep:{pair}:")
         }
         await self.async_save()
 

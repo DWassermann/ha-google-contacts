@@ -365,6 +365,14 @@ async def test_merge_never_loses_contacts(hass, ws, google):
     assert await ws("ignore", key="other") == "invalid_format"
     await ws("dismiss", ids=[one, two])
     assert (await ws("suggestions"))["duplicates"] == []
+    # Choosing them by hand counts more, until they are dismissed again.
+    assert await ws("link", ids=[one, "people/x"]) == "failed"
+    assert await ws("link", ids=[one, one]) == "invalid_format"
+    assert await ws("link", ids=[one, two]) is None
+    [group] = (await ws("suggestions"))["duplicates"]
+    assert group["reasons"] == ["chosen"]
+    await ws("dismiss", ids=[one, two])
+    assert (await ws("suggestions"))["duplicates"] == []
 
 
 async def test_delete_photo_permission(hass, ws, google, hass_admin_user):

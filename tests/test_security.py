@@ -30,6 +30,7 @@ WRITES = {
     "merge_preview": {"ids": ["people/c1", "people/c2"]},
     "merge": {"ids": ["people/c1", "people/c2"], "seen": {}},
     "dismiss": {"ids": ["people/c1", "people/c2"]},
+    "link": {"ids": ["people/c1", "people/c2"]},
     "ignore": {"key": f"keep:people/c1|people/c2:{'0' * 16}"},
     "undo": {"backup_id": "x"},
     "address_search": {"query": "Musterweg 1"},

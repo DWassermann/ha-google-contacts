@@ -7,7 +7,7 @@ import json
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from difflib import SequenceMatcher
 from itertools import combinations
 from typing import Any
@@ -116,7 +116,18 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
     return 0, []
 
 
-def _candidates(contacts: list[dict[str, Any]]) -> set[tuple[int, int]]:
+def _judge(
+    one: dict[str, Any], two: dict[str, Any], linked: Collection[str]
+) -> tuple[int, list[str]]:
+    """Compare two contacts, but believe the user who said that they are one person."""
+    if pair_key(one["id"], two["id"]) in linked:
+        return SURE, ["chosen"]
+    return compare(one, two)
+
+
+def _candidates(
+    contacts: list[dict[str, Any]], linked: Collection[str] = ()
+) -> set[tuple[int, int]]:
     buckets: dict[tuple[str, Any], set[int]] = defaultdict(set)
     for i, contact in enumerate(contacts):
         for phone in contact["phones"]:
@@ -126,12 +137,14 @@ def _candidates(contacts: list[dict[str, Any]]) -> set[tuple[int, int]]:
             buckets["email", email["value"].casefold()].add(i)
         for name in _full_names(contact):
             buckets["name", name].add(i)
+    index = {c["id"]: i for i, c in enumerate(contacts)} if linked else {}
+    chosen = [[index.get(i) for i in key.split("|")] for key in linked]
     return {
         pair
         for members in buckets.values()
         if len(members) <= MAX_SHARED
         for pair in combinations(sorted(members), 2)
-    }
+    } | {(min(a, b), max(a, b)) for a, b in chosen if a is not None and b is not None}
 
 
 def pair_key(one: str, two: str) -> str:
@@ -140,18 +153,20 @@ def pair_key(one: str, two: str) -> str:
 
 
 def duplicates(
-    contacts: Iterable[dict[str, Any]], dismissed: set[str]
+    contacts: Iterable[dict[str, Any]],
+    dismissed: set[str],
+    linked: Collection[str] = (),
 ) -> list[dict[str, Any]]:
     """Return groups of contacts from one account that are probably the same person."""
     contacts = list(contacts)
     by_id = {c["id"]: c for c in contacts}
     groups: list[dict[str, Any]] = []
     matches = []
-    for a, b in _candidates(contacts):
+    for a, b in _candidates(contacts, linked):
         one, two = contacts[a], contacts[b]
         if pair_key(one["id"], two["id"]) in dismissed:
             continue
-        score, reasons = compare(one, two)
+        score, reasons = _judge(one, two, linked)
         if score:
             matches.append((score, one["id"], two["id"], reasons))
     # Surest first, so that a weak link never joins what a strong one keeps apart.
@@ -175,20 +190,22 @@ def duplicates(
     return sorted(groups, key=lambda g: (-g["score"], g["ids"]))
 
 
-def photo_suggestions(contacts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def photo_suggestions(
+    contacts: list[dict[str, Any]], linked: Collection[str] = ()
+) -> list[dict[str, Any]]:
     """Return contacts of whom another account has a different photo.
 
     One that would replace a photo is suggested only if it is known to be different.
     """
     result = []
-    for a, b in _candidates(contacts):
+    for a, b in _candidates(contacts, linked):
         for one, two in ((contacts[a], contacts[b]), (contacts[b], contacts[a])):
             if (
                 two["photo"]
                 and _same_photo(one, two) is not True
                 and (not one["own_photo"] or _same_photo(one, two) is False)
                 and one["source"]["entry_id"] != two["source"]["entry_id"]
-                and compare(one, two)[0]
+                and _judge(one, two, linked)[0]
             ):
                 result.append(
                     {
@@ -340,6 +357,8 @@ def differences(one: dict[str, Any], two: dict[str, Any]) -> dict[str, list[str]
     ):
         if all(values) and values[0] != values[1]:
             result[field] = values
+    if _different_birthdays(one, two):
+        result["birthday"] = [one["birthday"], two["birthday"]]
     # One of them can be the photo that the person chose for their Google account.
     if (
         _two_photos(one, two)
@@ -397,12 +416,15 @@ def _newer_photo(contact: dict[str, Any], other: dict[str, Any]) -> bool:
 
 
 def account_differences(
-    contacts: list[dict[str, Any]], editable: set[str], dismissed: set[str]
+    contacts: list[dict[str, Any]],
+    editable: set[str],
+    dismissed: set[str],
+    linked: Collection[str] = (),
 ) -> list[dict[str, Any]]:
     """Return people in two accounts of which at least one lacks something."""
     result = []
-    relations = Relations(contacts, _same_pairs(contacts, dismissed))
-    for a, b in _candidates(contacts):
+    relations = Relations(contacts, _same_pairs(contacts, dismissed, linked))
+    for a, b in _candidates(contacts, linked):
         pair = sorted((contacts[a], contacts[b]), key=lambda c: c["id"])
         key = pair_key(pair[0]["id"], pair[1]["id"])
         if (
@@ -410,7 +432,7 @@ def account_differences(
             or key in dismissed
         ):
             continue
-        score, reasons = compare(*pair)
+        score, reasons = _judge(*pair, linked)
         if not score:
             continue
         sides = [
@@ -457,33 +479,50 @@ def account_differences(
     return sorted(result, key=lambda r: (-r["score"], r["ignore"]))
 
 
-def in_several_accounts(contacts: list[dict[str, Any]]) -> set[str]:
+def in_several_accounts(
+    contacts: list[dict[str, Any]], linked: Collection[str] = ()
+) -> set[str]:
     """Return the ids of contacts that another account probably has as well."""
     return {
         c["id"]
-        for a, b in _candidates(contacts)
+        for a, b in _candidates(contacts, linked)
         for c in (contacts[a], contacts[b])
         if contacts[a]["source"]["entry_id"] != contacts[b]["source"]["entry_id"]
-        and compare(contacts[a], contacts[b])[0]
+        and _judge(contacts[a], contacts[b], linked)[0]
     }
 
 
 def _same_pairs(
-    contacts: list[dict[str, Any]], dismissed: set[str]
+    contacts: list[dict[str, Any]],
+    dismissed: set[str],
+    linked: Collection[str] = (),
 ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
     """Return pairs of contacts with the same name in two accounts that are one person.
 
     Unclear cases, such as two contacts of that name in one account, are left out.
     """
     pairs = []
+    # Whoever the user chose a partner for, per account, has no other one there.
+    chosen: set[tuple[str, str]] = set()
     partners: dict[tuple[str, str], int] = defaultdict(int)
-    for a, b in sorted(_candidates(contacts)):
+    for a, b in sorted(
+        _candidates(contacts, linked),
+        key=lambda p: (
+            pair_key(contacts[p[0]]["id"], contacts[p[1]]["id"]) not in linked,
+            p,
+        ),
+    ):
         one, two = contacts[a], contacts[b]
         first, second = one["source"]["entry_id"], two["source"]["entry_id"]
         if first == second or pair_key(one["id"], two["id"]) in dismissed:
             continue
-        score, reasons = compare(one, two)
-        if score and "name" in reasons:
+        score, reasons = _judge(one, two, linked)
+        sides = {(one["id"], second), (two["id"], first)}
+        if "chosen" in reasons:
+            chosen |= sides
+        elif chosen & sides:
+            continue
+        if score and {"name", "chosen"} & set(reasons):
             pairs.append((one, two))
             partners[one["id"], second] += 1
             partners[two["id"], first] += 1
@@ -496,10 +535,13 @@ def _same_pairs(
 
 
 def same_people(
-    contacts: list[dict[str, Any]], dismissed: set[str], only_identical: bool = False
+    contacts: list[dict[str, Any]],
+    dismissed: set[str],
+    only_identical: bool = False,
+    linked: Collection[str] = (),
 ) -> list[list[dict[str, str]]]:
     """Return where to find people who are in two accounts."""
-    pairs = _same_pairs(contacts, dismissed)
+    pairs = _same_pairs(contacts, dismissed, linked)
     if only_identical:
         relations = Relations(contacts, pairs)
         pairs = [(a, b) for a, b in pairs if identical(a, b, relations)]

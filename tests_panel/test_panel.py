@@ -532,3 +532,72 @@ def test_replacing_a_photo_can_be_undone(page):
     assert last(page, "save")["backup"] is True
     assert last(page, "save")["changes"] == {}
     assert last(page, "photo")["from"] == {"entry_id": "a", "contact_id": "people/c1"}
+
+
+def test_choose_whom_to_merge_with(page):
+    page.evaluate(
+        "() => { window.contacts.push(contact(4, 'a', 'Rike', 'Muster'), contact(5, 'a', 'Otto', 'Anders')); push(); }"
+    )
+    # Even when the contact was opened from "Tidy up"
+    page.evaluate(
+        """() => document.querySelector("google-contacts-sync-panel")._go({ n: "contact", k: "a/people/c1", back: { n: "tidy" } })"""
+    )
+    page.locator("[data-a=mergeWith]").click()
+    picks = page.locator(".picks [data-a=picked]")
+    expect(picks.first).to_contain_text("Rike Muster")
+    assert "Erika Muster" not in page.locator(".picks").inner_text()
+    page.locator(".pane .find").fill("rike")
+    expect(picks).to_have_count(1)
+    picks.click()
+    expect(page.locator("[data-a=merge]")).to_be_visible()
+    assert last(page, "link")["ids"] == ["people/c1", "people/c4"]
+    # The pair is in "Tidy up" as well.
+    page.locator("[data-a=close]").first.click()
+    expect(page.locator(".card")).to_contain_text("Chosen by you")
+
+
+def test_choose_someone_from_the_other_account(page):
+    row(page, "Erika").click()
+    page.locator("[data-a=mergeWith]").click()
+    page.locator(".picks [data-a=picked]").filter(has_text="Max").first.click()
+    expect(page.locator("[data-a=copy]")).to_be_visible()
+    page.locator("[data-a=close]").first.click()
+    expect(page.locator(".card")).to_contain_text("Chosen by you")
+
+
+def test_search_in_tidy_up(page):
+    page.evaluate(
+        """() => {
+      const side = (n, e) => ({ entry_id: e, contact_id: "people/c" + n, missing: {}, newer_photo: false });
+      window.contacts.push(contact(4, "a", "Otto", "Anders"), contact(5, "b", "Otto", "Anders"), contact(6, "a", "Erika", "Muster"));
+      window.pairs = [{ score: 2, reasons: ["name"], differs: { company: ["x", "y"] }, ignore: "x", sides: [side(4, "a"), side(5, "b")] }];
+      window.dups = [{ entry_id: "a", ids: ["people/c1", "people/c6"], score: 2, reasons: ["name"] }];
+      window.undo = [{ id: "u", entry_id: "a", time: "2026-01-01T00:00:00Z", action: "merge", names: ["Zoe Beispiel"] }];
+      push();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    cards = page.locator(".pane .card:visible")
+    expect(cards).to_have_count(2)
+    find = page.locator(".tfind")
+    find.fill("otto")
+    expect(cards).to_have_count(1)
+    expect(page.locator(".pane h2:visible")).to_have_text(
+        ["Tidy up", "Compare accounts"]
+    )
+    # Still there, and still being typed in, after new suggestions
+    page.evaluate(
+        """() => document.querySelector("google-contacts-sync-panel")._suggest()"""
+    )
+    expect(find).to_have_value("otto")
+    expect(find).to_be_focused()
+    expect(cards).to_have_count(1)
+    # Works although nothing is missing
+    page.locator("[data-a=keep]:visible").click()
+    page.wait_for_timeout(100)
+    assert last(page, "ignore")["entry_id"] == "a"
+    find.fill("zoe")
+    expect(page.locator(".pane .li:visible")).to_have_count(1)
+    find.fill("nobody")
+    expect(page.locator(".zero")).to_be_visible()
+    expect(page.locator(".pane h2:visible")).to_have_text(["Tidy up"])

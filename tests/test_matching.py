@@ -369,3 +369,30 @@ def test_ibans_are_compared():
     for hidden in (a | {"ibans": None}, b), (a, b | {"ibans": None}):
         assert account_differences(list(hidden), {"a", "b"}, set()) == []
         assert len(same_people(list(hidden), set(), only_identical=True)) == 1
+
+
+def test_pairs_chosen_by_the_user():
+    a = contact(1, "Moni", birthday=(1980, 1, 2), source={"entry_id": "a"})
+    b = contact(2, "Monika Lodd", birthday=(1981, 1, 2), source={"entry_id": "b"})
+    c = contact(3, "Mo", source={"entry_id": "a"})
+    # Has the name, but was not chosen
+    d = contact(4, "Moni Lodd", source={"entry_id": "a"})
+    b["aliases"] = ["Moni"]
+    people = [a, b, c, d]
+    link = {pair_key(a["id"], b["id"])}
+    assert not any(
+        {s["contact_id"] for s in g["sides"]} == {a["id"], b["id"]}
+        for g in account_differences(people, {"a", "b"}, set())
+    )
+    [found] = [
+        g
+        for g in account_differences(people, {"a", "b"}, set(), link)
+        if g["reasons"] == ["chosen"]
+    ]
+    assert found["differs"]["birthday"] == ["1980-01-02", "1981-01-02"]
+    [pair] = same_people(people, set(), linked=link)
+    assert {x["contact_id"] for x in pair} == {a["id"], b["id"]}
+    [group] = duplicates([a, c], set(), {pair_key(a["id"], c["id"])})
+    assert (group["ids"], group["reasons"]) == ([a["id"], c["id"]], ["chosen"])
+    # One of them is gone.
+    assert duplicates([a], set(), {pair_key(a["id"], c["id"])}) == []

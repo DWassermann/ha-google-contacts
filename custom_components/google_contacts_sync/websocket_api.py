@@ -135,6 +135,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_merge_preview,
         ws_merge,
         ws_dismiss,
+        ws_link,
         ws_ignore,
         ws_undo,
         ws_address_search,
@@ -364,21 +365,23 @@ async def ws_suggestions(
         for e in _entries(hass)
         for c in e.runtime_data.async_contacts()
     ]
-    dismissed = set(journal.dismissed)
+    dismissed, linked = set(journal.dismissed), set(journal.linked)
 
     def find() -> dict[str, Any]:
         return {
             "duplicates": [
                 group | {"entry_id": entry_id}
                 for entry_id, contacts in lists.items()
-                for group in duplicates(contacts, dismissed)
+                for group in duplicates(contacts, dismissed, linked)
             ],
-            "same": same_people(everything, dismissed),
+            "same": same_people(everything, dismissed, linked=linked),
             # Only these are one entry in the list.
-            "identical": same_people(everything, dismissed, only_identical=True),
-            "accounts": account_differences(everything, own, dismissed),
+            "identical": same_people(
+                everything, dismissed, only_identical=True, linked=linked
+            ),
+            "accounts": account_differences(everything, own, dismissed, linked),
             "photos": [
-                s for s in photo_suggestions(everything) if s["entry_id"] in own
+                s for s in photo_suggestions(everything, linked) if s["entry_id"] in own
             ],
             "phones": [
                 {"entry_id": entry_id, "items": numbers}
@@ -454,6 +457,22 @@ async def ws_dismiss(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -
     """Remember that these are different people."""
     writer.check_own(msg["ids"])
     await hass.data[DATA_JOURNAL].async_dismiss(msg["ids"])
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/link",
+        vol.Required("ids"): vol.All(_IDS, vol.Length(min=2, max=2), vol.Unique()),
+    }
+)
+async def ws_link(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
+    """Remember that two contacts are the same person."""
+    writer.check_own(msg["ids"])
+    if not set(msg["ids"]) <= {c["id"] for c in async_all_contacts(hass)}:
+        raise HomeAssistantError("Unknown contact")
+    await hass.data[DATA_JOURNAL].async_link(*msg["ids"])
+    # Their photos are compared from now on.
+    async_dispatcher_send(hass, SIGNAL_CHANGED)
 
 
 @_writes(
