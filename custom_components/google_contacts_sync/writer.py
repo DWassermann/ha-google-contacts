@@ -21,7 +21,7 @@ from .changes import (
     normalized,
     preview,
     restored,
-    shown_addresses,
+    shown_values,
 )
 from .const import DOMAIN, STORAGE_VERSION
 from .contact import parse, updated
@@ -252,7 +252,7 @@ class Writer:
     async def async_normalize(
         self, batch: str, items: list[dict[str, str]]
     ) -> dict[str, int]:
-        """Spell addresses differently. All steps of one batch are undone together."""
+        """Spell addresses and numbers differently. All steps of one batch are undone together."""
         by_contact: dict[str, list[dict[str, str]]] = {}
         for item in items:
             by_contact.setdefault(item["contact_id"], []).append(item)
@@ -265,24 +265,25 @@ class Writer:
                 if updated(person) != chosen[0]["seen"] or not body:
                     self._coordinator.async_apply({contact_id: person})
                     continue
-                backup = self._address_backup(batch)
+                action = "phones" if "phone" in chosen[0] else "addresses"
+                backup = self._batch_backup(batch, action)
                 step = {
                     "id": contact_id,
-                    "before": contents(person)["addresses"],
+                    "before": {f: contents(person)[f] for f in body},
                     "after": None,
                 }
                 backup["people"].append(step)
                 backup["names"].append(parse(person)["name"])
                 await self._journal.async_save()
                 person = await self._api.async_update(person, body)
-                step["after"] = shown_addresses(contents(person).get("addresses", []))
+                step["after"] = shown_values(person)
                 await self._journal.async_save()
                 self._coordinator.async_apply({contact_id: person})
                 done += 1
                 await asyncio.sleep(WRITE_PAUSE)
         return {"done": done, "skipped": len(by_contact) - done}
 
-    def _address_backup(self, batch: str) -> dict[str, Any]:
+    def _batch_backup(self, batch: str, action: str) -> dict[str, Any]:
         for backup in self._journal.backups:
             if backup["id"] == batch:
                 if backup["entry_id"] != self._entry.entry_id or "people" not in backup:
@@ -292,7 +293,7 @@ class Writer:
             "id": batch,
             "entry_id": self._entry.entry_id,
             "time": dt_util.utcnow().isoformat(),
-            "action": "addresses",
+            "action": action,
             "names": [],
             "kept": None,
             "deleted": [],
@@ -302,15 +303,23 @@ class Writer:
         self._journal.backups = [backup, *self._journal.backups][:MAX_BACKUPS]
         return backup
 
-    async def _async_undo_addresses(self, backup: dict[str, Any]) -> None:
+    async def _async_undo_batch(self, backup: dict[str, Any]) -> None:
         while backup["people"]:
             step = backup["people"][0]
             for now in (await self._api.async_find_people([step["id"]])).values():
-                addresses = shown_addresses(contents(now).get("addresses", []))
-                # Leave addresses alone that were changed again since.
-                if step["after"] not in (None, addresses):
-                    continue
-                if body := difference(now, {"addresses": step["before"]}):
+                before, after = step["before"], step["after"]
+                if isinstance(before, list):
+                    # Saved by version 0.10, which knew only addresses
+                    before = {"addresses": before}
+                    after = after and {"addresses": after}
+                shown = shown_values(now)
+                # Leave alone what was changed again since.
+                body = {
+                    field: values
+                    for field, values in before.items()
+                    if after is None or after[field] == shown[field]
+                }
+                if body := difference(now, body):
                     person = await self._api.async_update(now, body)
                     self._coordinator.async_apply({step["id"]: person})
                     await asyncio.sleep(WRITE_PAUSE)
@@ -331,7 +340,7 @@ class Writer:
             if backup is None:
                 raise HomeAssistantError("This backup no longer exists")
             if "people" in backup:
-                await self._async_undo_addresses(backup)
+                await self._async_undo_batch(backup)
             # Each step is ticked off, so that trying again never creates a contact twice.
             while backup["deleted"]:
                 before = backup["deleted"][0]

@@ -320,14 +320,32 @@ def shown_addresses(values: list[dict[str, Any]]) -> list[str]:
     return [parse_address(v)["value"] for v in values if v.get("formattedValue")]
 
 
+def shown_values(person: dict[str, Any]) -> dict[str, list[str]]:
+    """Return what a clean-up can change, to see later whether it was changed again."""
+    saved = contents(person)
+    return {
+        "addresses": shown_addresses(saved.get("addresses", [])),
+        "phoneNumbers": [v.get("value", "") for v in saved.get("phoneNumbers", [])],
+    }
+
+
 def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str, Any]:
-    """Return the addresses with some of them spelled differently, and nothing else."""
-    todo = {item["original"]: item for item in items}
-    result = []
-    for value in contents(person).get("addresses", []):
+    """Return addresses and numbers with some of them spelled differently."""
+    saved = contents(person)
+    phones = {i["original"]: i["phone"] for i in items if "phone" in i}
+    todo = {i["original"]: i for i in items if "phone" not in i}
+    body: dict[str, Any] = {}
+    if any(v.get("value") in phones for v in saved.get("phoneNumbers", [])):
+        body["phoneNumbers"] = [
+            v | {"value": phones.get(v.get("value"), v.get("value"))}
+            for v in saved["phoneNumbers"]
+        ]
+    result, found = [], False
+    for value in saved.get("addresses", []):
         before = parse_address(value) if value.get("formattedValue") else None
         item = todo.pop(before["value"], None) if before else None
         if item:
+            found = True
             value = {k: v for k, v in value.items() if k != "formattedValue"}
             if before["country"] and not (value.keys() & {"country", "countryCode"}):
                 value["country"] = before["country"]
@@ -336,4 +354,6 @@ def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str,
                 if text := item[part].strip():
                     value[_ADDRESS_PARTS[part]] = text
         result.append(value)
-    return {"addresses": result} if len(todo) < len(items) else {}
+    if found:
+        body["addresses"] = result
+    return body

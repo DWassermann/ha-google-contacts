@@ -21,6 +21,7 @@ from homeassistant.helpers.dispatcher import (
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.loader import async_get_loaded_integration
 
+from . import phones
 from .addresses import DATA_SEARCH, proposals
 from .api import ApiError
 from .const import (
@@ -375,6 +376,15 @@ async def ws_suggestions(
             "photos": [
                 s for s in photo_suggestions(everything) if s["entry_id"] in own
             ],
+            "phones": [
+                {"entry_id": entry_id, "items": numbers}
+                for entry_id, contacts in lists.items()
+                if (
+                    numbers := phones.proposals(
+                        contacts, hass.config.country, dismissed
+                    )
+                )
+            ],
             "addresses": [
                 {
                     "entry_id": entry_id,
@@ -462,6 +472,16 @@ async def ws_undo(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> N
     await writer.async_undo(msg["backup_id"])
 
 
+def _batch_item(*parts: str) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(key): _TEXT
+            for key in ("contact_id", "seen", "original", *parts)
+        },
+        extra=vol.REMOVE_EXTRA,
+    )
+
+
 def _online(writer: Writer) -> None:
     if not writer.entry.options.get(CONF_ADDRESS_SEARCH):
         raise HomeAssistantError("Searching addresses online is off for this account")
@@ -513,19 +533,8 @@ async def ws_address_complete(
         vol.Required("batch"): vol.Match(r"^[0-9a-f]{32}$"),
         vol.Required("items"): vol.All(
             [
-                vol.Schema(
-                    {
-                        vol.Required(key): _TEXT
-                        for key in (
-                            "contact_id",
-                            "seen",
-                            "original",
-                            "street",
-                            "postal_code",
-                            "city",
-                        )
-                    },
-                    extra=vol.REMOVE_EXTRA,
+                vol.Any(
+                    _batch_item("phone"), _batch_item("street", "postal_code", "city")
                 )
             ],
             vol.Length(min=1, max=20),
@@ -535,7 +544,7 @@ async def ws_address_complete(
 async def ws_address_apply(
     hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
 ) -> dict[str, int]:
-    """Write addresses the way they were proposed."""
+    """Write addresses or numbers the way they were proposed."""
     return await writer.async_normalize(msg["batch"], msg["items"])
 
 
@@ -543,7 +552,7 @@ async def ws_address_apply(
     {
         vol.Required("type"): f"{DOMAIN}/address_ignore",
         vol.Required("keys"): vol.All(
-            [vol.Match(r"^adr:[\w/-]{1,100}:[0-9a-f]{16}$")],
+            [vol.Match(r"^(adr|tel):[\w/-]{1,100}:[0-9a-f]{16}$")],
             vol.Length(min=1, max=500),
         ),
     }

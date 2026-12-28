@@ -421,3 +421,21 @@ def test_nothing_is_shortened_by_accident(page):
     page.evaluate(show, True)
     expect(page.locator("input[type=radio]:checked")).to_have_value("0")
     expect(page.locator(".pane")).not_to_contain_text("You may not change")
+
+
+def test_tidy_up_phone_numbers(page):
+    page.evaluate(
+        """() => {
+      window.phones = [{ entry_id: "a", items: [{ contact_id: "people/c1", seen: "t1", key: "k1", original: "0171 1234567", text: "+49 171 1234567", phone: "+49 171 1234567" }] }];
+      document.querySelector("google-contacts-sync-panel")._suggest();
+    }"""
+    )
+    page.locator("[data-a=tidy]").click()
+    expect(page.locator(".pane")).to_contain_text("1 phone number could be")
+    page.locator("[data-a=norm]").click()
+    expect(page.locator(".pane h2")).to_have_text("Tidy up phone numbers")
+    expect(page.locator(".norm")).to_contain_text("+49 171 1234567")
+    page.locator("[data-a=normApply]").click()
+    expect(page.locator(".toast")).to_contain_text("1 contacts changed")
+    [item] = last(page, "address_apply")["items"]
+    assert item["phone"] == "+49 171 1234567"

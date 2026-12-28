@@ -20,6 +20,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - **Address suggestions** while typing, from your other contacts and, if you turn it on, from OpenStreetMap
 - **Moving together**: when you change an address, related people can get the new one as well
 - **Tidying up addresses** in one go: spelled the usual way, with missing postcodes and towns. You choose from a list, and can undo all of it
+- **Tidying up phone numbers** the same way, with the country code. Complete for German numbers, with the code only for Austria and Switzerland, and others stay as they are
 - **Taking over a contact** that only another account has, with one tap. Notes, labels and relationships are not copied
 - **One entry per person**: once two accounts have the same details about someone, they are listed once. Until then, both contacts are listed
 - **Undo** for merged and deleted contacts, from a backup that is made before anything is written
