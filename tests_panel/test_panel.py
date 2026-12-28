@@ -881,3 +881,72 @@ def test_address_suggestions_while_synchronizing(page):
     expect(page.locator(".toast")).to_have_text("Saved")
     for call in saves(page).values():
         assert call["changes"]["addresses"][0]["street"] == "Neuer Ring 5"
+
+
+CROP = """async () => {
+  const P = document.querySelector("google-contacts-sync-panel"), c = new OffscreenCanvas(600, 600), g = c.getContext("2d");
+  // Every place has its own colour, to see where the picture is.
+  for (let i = 0; i < 60; i++) for (let j = 0; j < 60; j++) { g.fillStyle = `rgb(${i * 4},${j * 4},0)`; g.fillRect(i * 10, j * 10, 10, 10); }
+  P._cropDialog(await createImageBitmap(c));
+}"""
+
+
+def middle(page):
+    return page.evaluate(
+        """() => [...document.querySelector("google-contacts-sync-panel").shadowRoot.querySelector(".crop canvas").getContext("2d").getImageData(360, 360, 1, 1).data].slice(0, 2)"""
+    )
+
+
+@pytest.mark.parametrize("lost", [False, True])
+def test_move_a_photo_after_zooming(browser, page, lost):
+    page.evaluate(CROP)
+    box = page.locator(".crop").bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    touch = page.context.new_cdp_session(page)
+
+    def send(kind, *points):
+        touch.send(
+            "Input.dispatchTouchEvent",
+            {
+                "type": kind,
+                "touchPoints": [{"x": a, "y": b, "id": i} for i, a, b in points],
+            },
+        )
+
+    if lost:
+        # Phones don't always say that a finger was lifted.
+        page.evaluate(
+            """() => { window.addEventListener("touchend", (e) => e.stopImmediatePropagation(), { capture: true }); const b = document.querySelector("google-contacts-sync-panel").shadowRoot.querySelector(".crop"); b.setPointerCapture = () => {}; b.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, pointerType: "touch", clientX: 50, clientY: 50 })); }"""
+        )
+    send("touchStart", (0, x - 30, y))
+    send("touchStart", (0, x - 30, y), (1, x + 30, y))
+    for d in (50, 70, 90):
+        send("touchMove", (0, x - d, y), (1, x + d, y))
+    send("touchEnd", (1, x + 90, y))
+    send("touchEnd")
+    zoomed = middle(page)
+    assert float(page.locator(".crop + input").input_value()) > 2
+    send("touchStart", (2, x, y))
+    for d in (20, 40, 60):
+        send("touchMove", (2, x + d, y + d))
+    send("touchEnd")
+    moved = middle(page)
+    # Dragged to the lower right, so what was at the upper left is in the middle now
+    assert moved[0] < zoomed[0] - 8
+    assert moved[1] < zoomed[1] - 8
+
+
+def test_move_a_photo_with_the_mouse(page):
+    page.evaluate(CROP)
+    page.locator(".crop + input").fill("3")
+    before = middle(page)
+    box = page.locator(".crop").bounding_box()
+    page.mouse.move(box["x"] + 100, box["y"] + 100)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 160, box["y"] + 100, steps=4)
+    page.mouse.up()
+    after = middle(page)
+    assert after[0] < before[0] - 8
+    assert after[1] == before[1]
+    page.mouse.move(box["x"] + 100, box["y"] + 200)
+    assert middle(page) == after

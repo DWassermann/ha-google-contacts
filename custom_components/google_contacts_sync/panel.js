@@ -959,21 +959,30 @@ class ContactsPanel extends HTMLElement {
   _cropDialog(img) {
     this._dialog(`<h2>${this.tx("crop")}</h2><div class="crop"><canvas width="720" height="720"></canvas></div><input type="range" min="1" max="5" step="0.01" value="1" aria-label="${this.tx("zoom")}"><div class="btns e"><button class="btn" data-a="noDialog">${this.tx("cancel")}</button><button class="btn p" data-a="usePhoto">${this.tx("take")}</button></div>`);
     const cv = (this._crop = this.$over.querySelector("canvas")), g = cv.getContext("2d"), r = this.$over.querySelector("input"), min = 720 / Math.min(img.width, img.height);
-    let z = 1, x = 360, y = img.height > img.width ? (img.height * min) / 2 * 0.8 + 72 : 360; const at = new Map();
+    let z = 1, x = 360, y = img.height > img.width ? (img.height * min) / 2 * 0.8 + 72 : 360;
     const draw = () => {
       const w = img.width * min * z, h = img.height * min * z; x = Math.min(w / 2, Math.max(720 - w / 2, x)); y = Math.min(h / 2, Math.max(720 - h / 2, y));
       g.fillStyle = "#fff"; g.fillRect(0, 0, 720, 720); g.imageSmoothingQuality = "high"; g.drawImage(img, x - w / 2, y - h / 2, w, h);
     };
-    const zoom = (n) => { n = Math.min(5, Math.max(1, n)); x = 360 + ((x - 360) * n) / z; y = 360 + ((y - 360) * n) / z; z = n; r.value = z; draw(); };
-    const box = cv.parentElement, gap = () => { const [a, b] = [...at.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    // Zoom around a point of the picture, which stays where it is
+    const zoom = (n, cx = 360, cy = 360) => { n = Math.min(5, Math.max(1, n)); x = cx + ((x - cx) * n) / z; y = cy + ((y - cy) * n) / z; z = n; r.value = z; draw(); };
+    const box = cv.parentElement, spot = (e) => { const b = box.getBoundingClientRect(), k = 720 / b.width; return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; };
     r.oninput = () => zoom(+r.value);
-    box.onpointerdown = (e) => { box.setPointerCapture(e.pointerId); at.set(e.pointerId, [e.clientX, e.clientY]); };
-    box.onpointerup = box.onpointercancel = (e) => at.delete(e.pointerId);
-    box.onpointermove = (e) => {
-      const o = at.get(e.pointerId); if (!o) return; const k = 720 / box.clientWidth;
-      if (at.size === 1) { x += (e.clientX - o[0]) * k; y += (e.clientY - o[1]) * k; at.set(e.pointerId, [e.clientX, e.clientY]); draw(); } else if (at.size === 2) { const b = gap(); at.set(e.pointerId, [e.clientX, e.clientY]); zoom((z * gap()) / b); }
-    };
-    box.addEventListener("wheel", (e) => { e.preventDefault(); zoom(z * (e.deltaY < 0 ? 1.1 : 0.9)); }, { passive: false });
+    // Fingers: each event lists the ones that are really there, so one that was lifted unnoticed can't get in the way.
+    const hand = (e) => { const l = [...e.targetTouches].slice(0, 2).map(spot), [a, b = a] = l; return l.length ? { n: l.length, x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, gap: Math.hypot(a[0] - b[0], a[1] - b[1]) } : null; };
+    let was = null;
+    for (const t of ["touchstart", "touchend", "touchcancel"]) box.addEventListener(t, (e) => { if (e.cancelable) e.preventDefault(); was = hand(e); }, { passive: false });
+    box.addEventListener("touchmove", (e) => {
+      if (e.cancelable) e.preventDefault(); const now = hand(e);
+      if (now && was?.n === now.n) { x += now.x - was.x; y += now.y - was.y; if (now.n === 2 && was.gap) zoom((z * now.gap) / was.gap, now.x, now.y); else draw(); }
+      was = now;
+    }, { passive: false });
+    // Mouse and pen
+    let from = null;
+    box.onpointerdown = (e) => { if (e.pointerType !== "touch") { box.setPointerCapture(e.pointerId); from = spot(e); } };
+    box.onpointerup = box.onpointercancel = () => { from = null; };
+    box.onpointermove = (e) => { if (e.pointerType === "touch" || !from || !e.buttons) return; const p = spot(e); x += p[0] - from[0]; y += p[1] - from[1]; from = p; draw(); };
+    box.addEventListener("wheel", (e) => { e.preventDefault(); zoom(z * (e.deltaY < 0 ? 1.1 : 0.9), ...spot(e)); }, { passive: false });
     draw();
   }
 }
