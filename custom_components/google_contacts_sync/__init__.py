@@ -18,6 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from . import services, websocket_api
+from .addresses import DATA_SEARCH, AddressSearch
 from .api import PeopleApi
 from .const import DOMAIN
 from .coordinator import ContactsConfigEntry, ContactsCoordinator, async_remove_store
@@ -37,6 +38,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket_api.async_register(hass)
     journal = hass.data[DATA_JOURNAL] = Journal(hass)
     await journal.async_load()
+    hass.data[DATA_SEARCH] = AddressSearch(hass)
     photos = hass.data[DATA_PHOTOS] = PhotoLog(hass)
     await photos.async_load()
     await _async_register_panel(hass)

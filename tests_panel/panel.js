@@ -1,7 +1,7 @@
 // A small imitation of Home Assistant around the contacts page. All people are made up.
 () => {
   const accounts = [
-    { entry_id: "a", account: "jane@example.com", person: "person.jane", can_edit: true, country: "DE" },
+    { entry_id: "a", account: "jane@example.com", person: "person.jane", can_edit: true, address_search: true, country: "DE" },
     { entry_id: "b", account: "joe@example.com", person: null, can_edit: false, country: "DE" },
   ];
   const contact = (id, entry, given, family, more = {}) => ({
@@ -30,6 +30,7 @@
   window.delay = 0;
   let send;
   const push = () => send({ contacts: window.contacts, accounts });
+  Object.assign(window, { contact, push });
   const hass = {
     language: "en", user: { id: "1" }, entities: {},
     states: { "person.jane": { attributes: { friendly_name: "Jane", user_id: "1" } } },
@@ -39,8 +40,11 @@
       window.calls.push(message);
       await new Promise((done) => setTimeout(done, window.delay));
       const command = message.type.split("/")[1];
-      if (command === "suggestions") return { same: [], duplicates: [], photos: [], accounts: [], undo: [] };
+      if (command === "suggestions") return { same: [], duplicates: [], photos: [], accounts: [], undo: [], addresses: window.addresses || [] };
       if (window.fail === command) throw { code: "google_error", message: "no" };
+      if (command === "address_search") return window.online;
+      if (command === "address_complete") return window.completed;
+      if (command === "address_apply") return { done: new Set(message.items.map((i) => i.contact_id)).size, skipped: 0 };
       if (command === "save") {
         let c = window.contacts.find((x) => x.id === message.contact_id);
         if (!c) window.contacts = [...window.contacts, (c = contact(100 + window.contacts.length, "a", "", ""))];

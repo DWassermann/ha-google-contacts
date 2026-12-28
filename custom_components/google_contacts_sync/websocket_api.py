@@ -20,8 +20,15 @@ from homeassistant.helpers.dispatcher import (
 )
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from .addresses import DATA_SEARCH, proposals
 from .api import ApiError
-from .const import CONF_GEOCODE, CONF_PERSON, DOMAIN, SIGNAL_CHANGED
+from .const import (
+    CONF_ADDRESS_SEARCH,
+    CONF_GEOCODE,
+    CONF_PERSON,
+    DOMAIN,
+    SIGNAL_CHANGED,
+)
 from .coordinator import ContactsConfigEntry
 from .geocode import DATA_GEOCODER, SIGNAL_GEOCODED
 from .matching import account_differences, duplicates, photo_suggestions, same_people
@@ -115,6 +122,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_dismiss,
         ws_ignore,
         ws_undo,
+        ws_address_search,
+        ws_address_complete,
+        ws_address_apply,
+        ws_address_ignore,
     ):
         websocket_api.async_register_command(hass, command)
 
@@ -161,6 +172,7 @@ def ws_subscribe(
                     "person": e.options.get(CONF_PERSON),
                     "country": hass.config.country,
                     "can_edit": _can_edit(hass, connection, e),
+                    "address_search": bool(e.options.get(CONF_ADDRESS_SEARCH)),
                 }
                 for e in _entries(hass)
             ],
@@ -333,6 +345,20 @@ async def ws_suggestions(
             "photos": [
                 s for s in photo_suggestions(everything) if s["entry_id"] in own
             ],
+            "addresses": [
+                {
+                    "entry_id": entry_id,
+                    "items": found[0],
+                    # As many could be completed online.
+                    "incomplete": len(found[1]),
+                }
+                for entry_id, contacts in lists.items()
+                if any(
+                    found := proposals(
+                        contacts, everything, hass.config.country, dismissed
+                    )
+                )
+            ],
         }
 
     result = await hass.async_add_executor_job(find)
@@ -404,3 +430,97 @@ async def ws_ignore(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) ->
 async def ws_undo(hass: HomeAssistant, writer: Writer, msg: dict[str, Any]) -> None:
     """Undo a merge or a deletion."""
     await writer.async_undo(msg["backup_id"])
+
+
+def _online(writer: Writer) -> None:
+    if not writer.entry.options.get(CONF_ADDRESS_SEARCH):
+        raise HomeAssistantError("Searching addresses online is off for this account")
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/address_search",
+        vol.Required("query"): vol.All(str, vol.Length(min=3, max=200)),
+    }
+)
+async def ws_address_search(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Suggest addresses for what was typed so far."""
+    _online(writer)
+    try:
+        return await hass.data[DATA_SEARCH].async_search(
+            msg["query"], writer.entry.entry_id
+        )
+    except (ClientError, TimeoutError, ValueError, LookupError, TypeError) as err:
+        raise HomeAssistantError("The address search did not answer") from err
+
+
+@_writes({vol.Required("type"): f"{DOMAIN}/address_complete"})
+async def ws_address_complete(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Look up missing postcodes and towns, and propose what was found."""
+    _online(writer)
+    dismissed = set(hass.data[DATA_JOURNAL].dismissed)
+    _, incomplete = await hass.async_add_executor_job(
+        proposals,
+        writer.entry.runtime_data.async_contacts(),
+        async_all_contacts(hass),
+        hass.config.country,
+        dismissed,
+    )
+    try:
+        return await hass.data[DATA_SEARCH].async_complete(incomplete)
+    except (ClientError, TimeoutError, ValueError, LookupError, TypeError) as err:
+        raise HomeAssistantError("The address search did not answer") from err
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/address_apply",
+        # Several calls with the same batch are undone together.
+        vol.Required("batch"): vol.Match(r"^[0-9a-f]{32}$"),
+        vol.Required("items"): vol.All(
+            [
+                vol.Schema(
+                    {
+                        vol.Required(key): _TEXT
+                        for key in (
+                            "contact_id",
+                            "seen",
+                            "original",
+                            "street",
+                            "postal_code",
+                            "city",
+                        )
+                    },
+                    extra=vol.REMOVE_EXTRA,
+                )
+            ],
+            vol.Length(min=1, max=20),
+        ),
+    }
+)
+async def ws_address_apply(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> dict[str, int]:
+    """Write addresses the way they were proposed."""
+    return await writer.async_normalize(msg["batch"], msg["items"])
+
+
+@_writes(
+    {
+        vol.Required("type"): f"{DOMAIN}/address_ignore",
+        vol.Required("keys"): vol.All(
+            [vol.Match(r"^adr:[\w/-]{1,100}:[0-9a-f]{16}$")],
+            vol.Length(min=1, max=500),
+        ),
+    }
+)
+async def ws_address_ignore(
+    hass: HomeAssistant, writer: Writer, msg: dict[str, Any]
+) -> None:
+    """Leave addresses as they are."""
+    writer.check_own([key.split(":")[1] for key in msg["keys"]])
+    await hass.data[DATA_JOURNAL].async_leave(msg["keys"])

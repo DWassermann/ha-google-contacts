@@ -70,12 +70,17 @@ async def test_flow(
     assert result["step_id"] == "account"
     assert result["description_placeholders"] == {"account": "jane@example.com"}
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"person": "person.jane", "geocode": False}
+        result["flow_id"],
+        {"person": "person.jane", "geocode": False, "address_search": True},
     )
     await hass.async_block_till_done()
     assert result["type"] == "create_entry"
     assert result["title"] == "jane@example.com"
-    assert result["options"] == {"person": "person.jane", "geocode": False}
+    assert result["options"] == {
+        "person": "person.jane",
+        "geocode": False,
+        "address_search": True,
+    }
 
 
 async def test_options(hass, aioclient_mock, make_entry):
@@ -84,7 +89,11 @@ async def test_options(hass, aioclient_mock, make_entry):
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"person": "person.jane", "geocode": True}
     )
-    assert entry.options == {"person": "person.jane", "geocode": True}
+    assert entry.options == {
+        "person": "person.jane",
+        "geocode": True,
+        "address_search": False,
+    }
 
 
 @pytest.mark.usefixtures("current_request_with_host")

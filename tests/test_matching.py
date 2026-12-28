@@ -237,3 +237,33 @@ def test_aliases_count_as_names():
     c = contact(3, "Vroni Beispiel", source={"entry_id": "b"})
     d = contact(4, "Vroni", source={"entry_id": "b"})
     assert same_people([a, c, d], set()) == []
+
+
+def test_short_names():
+    from custom_components.google_contacts_sync.matching import compare
+
+    phone, born = ["0171 1234567"], (1990, 6, 1)
+    steffi = contact(1, "Steffi Muster", phone, (), born, source={"entry_id": "a"})
+    long = contact(2, "Stephanie Muster", phone, (), born, source={"entry_id": "b"})
+    assert compare(steffi, long) == (SURE, ["name", "phone", "birthday"])
+    assert len(same_people([steffi, long], set())) == 1
+    # Without anything in common, two forms of a name are two people.
+    assert compare(steffi, contact(3, "Stephanie Muster"))[0] == 0
+    assert compare(steffi, contact(3, "Stephanie Beispiel", phone))[0] == 0
+    # A family's number is not enough for different names, being born together is a hint.
+    assert compare(steffi, contact(3, "Max Muster", phone))[0] == 0
+    assert compare(steffi, contact(3, "Tiffany Muster", phone, (), born))[0] == LIKELY
+
+
+def test_forms_of_names():
+    from custom_components.google_contacts_sync.matching import name_words
+    from custom_components.google_contacts_sync.nicknames import same_first_name
+
+    def same(one, two):
+        return same_first_name(name_words(one), name_words(two))
+
+    assert same("Günther", "Gunter")
+    assert same("Vroni", "Veronika")
+    assert same("Bill", "William")
+    assert not same("Max", "Moritz")
+    assert not same("Xyz", "Xyz")

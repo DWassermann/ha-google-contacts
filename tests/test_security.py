@@ -31,6 +31,22 @@ WRITES = {
     "dismiss": {"ids": ["people/c1", "people/c2"]},
     "ignore": {"key": f"keep:people/c1|people/c2:{'0' * 16}"},
     "undo": {"backup_id": "x"},
+    "address_search": {"query": "Musterweg 1"},
+    "address_complete": {},
+    "address_apply": {
+        "batch": "0" * 32,
+        "items": [
+            {
+                "contact_id": "people/c1",
+                "seen": "",
+                "original": "x",
+                "street": "",
+                "postal_code": "",
+                "city": "",
+            }
+        ],
+    },
+    "address_ignore": {"keys": [f"adr:people/c1:{'0' * 16}"]},
 }
 HOSTS = {
     "accounts.google.com",
@@ -40,6 +56,7 @@ HOSTS = {
     "oauth2.googleapis.com",
     "openidconnect.googleapis.com",
     "people.googleapis.com",
+    "photon.komoot.io",
     "www.googleapis.com",
 }
 

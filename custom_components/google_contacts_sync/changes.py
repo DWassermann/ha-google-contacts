@@ -7,7 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .api import WRITABLE_FIELDS
-from .contact import parse
+from .contact import parse, parse_address
 from .matching import phone_digits, same_phone
 
 # A contact holds only one of each of these.
@@ -148,12 +148,10 @@ def edited(person: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
         body["birthdays"] = _birthday(changes["birthday"])
 
     def shown(value: dict[str, Any]) -> str:
-        text = (
-            value.get("formattedValue")
-            or value.get("value")
-            or value.get("person")
-            or ""
-        )
+        """Return a value the way the page shows it."""
+        if "formattedValue" in value:
+            return parse_address(value)["value"]
+        text = value.get("value") or value.get("person") or ""
         return ", ".join(p.strip() for p in text.splitlines() if p.strip())
 
     for key, field in (
@@ -303,3 +301,27 @@ def restored(person: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
 def preview(person: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
     """Return how the contact will look."""
     return parse({k: v for k, v in person.items() if k not in WRITABLE_FIELDS} | body)
+
+
+def shown_addresses(values: list[dict[str, Any]]) -> list[str]:
+    """Return addresses the way the page shows them."""
+    return [parse_address(v)["value"] for v in values if v.get("formattedValue")]
+
+
+def normalized(person: dict[str, Any], items: list[dict[str, str]]) -> dict[str, Any]:
+    """Return the addresses with some of them spelled differently, and nothing else."""
+    todo = {item["original"]: item for item in items}
+    result = []
+    for value in contents(person).get("addresses", []):
+        before = parse_address(value) if value.get("formattedValue") else None
+        item = todo.pop(before["value"], None) if before else None
+        if item:
+            value = {k: v for k, v in value.items() if k != "formattedValue"}
+            if before["country"] and not (value.keys() & {"country", "countryCode"}):
+                value["country"] = before["country"]
+            for part in ("street", "postal_code", "city"):
+                value.pop(_ADDRESS_PARTS[part], None)
+                if text := item[part].strip():
+                    value[_ADDRESS_PARTS[part]] = text
+        result.append(value)
+    return {"addresses": result} if len(todo) < len(items) else {}

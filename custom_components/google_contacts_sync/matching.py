@@ -12,6 +12,8 @@ from difflib import SequenceMatcher
 from itertools import combinations
 from typing import Any
 
+from .nicknames import same_first_name
+
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 _TITLES = {"dr", "prof", "dipl", "ing", "med", "mr", "mrs", "ms", "herr", "frau"}
 # A number or address shared by more contacts than this is a switchboard, not a person.
@@ -91,6 +93,18 @@ def compare(one: dict[str, Any], two: dict[str, Any]) -> tuple[int, list[str]]:
         return 0, []
     if not first or not second:
         return LIKELY, reasons
+    family = name_words(one["family_name"])
+    if family and family == name_words(two["family_name"]):
+        # "Steffi" and "Stephanie", with the same number
+        if same_first_name(first - family, second - family):
+            sure = SURE if "birthday" in reasons else LIKELY
+            return sure, ["name", *reasons]
+        # Born on the same day as well. Only twins would be two people.
+        if "birthday" in reasons and "-" not in (
+            one["birthday"][0],
+            two["birthday"][0],
+        ):
+            return LIKELY, reasons
     if first < second or second < first:
         return LIKELY, ["similar_name", *reasons]
     # Families share numbers, so different names need to be the same but for a typo.
