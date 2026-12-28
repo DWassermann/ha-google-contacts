@@ -29,7 +29,7 @@ from .api import ApiError
 from .const import DOMAIN, SIGNAL_CHANGED, STORAGE_VERSION
 from .coordinator import ContactsConfigEntry
 from .matching import in_several_accounts
-from .writer import Writer
+from .writer import DATA_JOURNAL, Writer
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -126,7 +126,9 @@ class PhotoLog:
         contacts = [
             c for e in entries.values() for c in e.runtime_data.async_contacts()
         ]
-        several = await self._hass.async_add_executor_job(in_several_accounts, contacts)
+        several = await self._hass.async_add_executor_job(
+            in_several_accounts, contacts, set(self._hass.data[DATA_JOURNAL].linked)
+        )
         ids = {c["id"]: c["source"]["entry_id"] for c in contacts}
         gone = [
             contact_id

@@ -11,7 +11,7 @@ const TEXT = {
     addPhone: "Add phone", addEmail: "Add email", relations: "Relationships", addRelation: "Add relationship", spouse: "Spouse", partner: "Partner", domesticPartner: "Partner", child: "Child", mother: "Mother", father: "Father", parent: "Parent", brother: "Brother", sister: "Sister", sibling: "Sibling", relative: "Relative", friend: "Friend", manager: "Manager", assistant: "Assistant", employee: "Employee", relFind: "Name, address or number", adrTitle: "Same address?", adrLone: "{a} has no address yet", adrTake: "Use it", adrDiff: "{a} and {b} have different addresses. Which one is right for both?", adrMiss: "{a} has no address yet. Use the one of {b}?", adrKeep: "Keep the previous address as well", adrBoth: "Use for both", adrOne: "Add for {a}", adrNo: "Leave as is", relHint: "Choose what the person is to {who}. The other side shows up on their page by itself.", links: "Profiles and links", addLink: "Add profile or link", whatsapp: "WhatsApp", addAddress: "Add address", street: "Street and number", extended: "Additional line", postal_code: "Postcode", city: "Town", country: "Country", notFound: "Not found on the map", noBirthday: "Remove birthday", noYear: "Without a year is fine too.", mobile: "Mobile", home: "Home", work: "Work", main: "Main", other: "Other", profile: "Profile", homePage: "Website", blog: "Blog", noType: "No label",
     photo: "Change photo", pick: "Choose from phone or Google Photos", pickHint: "On Android, the picture chooser also offers Google Photos, where you can search for people.",
     take: "Use this photo", from: "Photo from {who}", removePhoto: "Remove photo", crop: "Move and zoom", zoom: "Zoom",
-    merge: "Merge", mergeWith: "Merge with …", mergePick: "Choose the contact to merge with", tidy: "Tidy up", dup1: "1 possible duplicate", dups: "{n} possible duplicates", ph1: "1 photo suggestion",
+    merge: "Merge", mergeWith: "Merge with …", mergePick: "Who is the same person as {who}?", mergeNote: "Contacts of the same account are merged, those of different accounts are synchronized. You see everything before anything changes.", pickLike: "Similar", pickAll: "All contacts", chosen: "Chosen by you", findTidy: "Search in Tidy up", tidy: "Tidy up", dup1: "1 possible duplicate", dups: "{n} possible duplicates", ph1: "1 photo suggestion",
     sure: "Very likely the same person", likely: "Maybe the same person", name: "Same name", similar_name: "Similar name", phone: "Same phone number", rEmail: "Same email", rBirthday: "Same birthday",
     different: "Different people", check: "Compare", whichName: "Which name?", whichPhoto: "Which photo?", result: "Result", mergeNow: "Merge {n} contacts", mergeHint: "Nothing gets lost: all numbers, addresses and notes move to one contact. You can undo this later.",
     undoTitle: "Undo", undo: "Undo", undoMerge: "Merged", undoDelete: "Deleted", nothing: "Nothing to tidy up. No duplicates found.",
@@ -29,7 +29,7 @@ const TEXT = {
     addPhone: "Telefon hinzufügen", addEmail: "E-Mail hinzufügen", relations: "Beziehungen", addRelation: "Beziehung hinzufügen", spouse: "Ehepartner/in", partner: "Partner/in", domesticPartner: "Partner/in", child: "Kind", mother: "Mutter", father: "Vater", parent: "Elternteil", brother: "Bruder", sister: "Schwester", sibling: "Geschwister", relative: "Verwandt", friend: "Befreundet", manager: "Vorgesetzte/r", assistant: "Assistenz", employee: "Mitarbeiter/in", relFind: "Name, Adresse, Nummer", adrTitle: "Gleiche Adresse?", adrLone: "Fehlt noch bei {a}", adrTake: "Übernehmen", adrDiff: "{a} und {b} haben verschiedene Adressen. Welche gilt für beide?", adrMiss: "Bei {a} steht noch keine Adresse. Die von {b} übernehmen?", adrKeep: "Bisherige Adresse zusätzlich behalten", adrBoth: "Für beide übernehmen", adrOne: "Bei {a} eintragen", adrNo: "So lassen", relHint: "Wähle, was die Person für {who} ist. Die Gegenseite erscheint bei ihr von selbst.", links: "Profile und Links", addLink: "Profil oder Link hinzufügen", whatsapp: "WhatsApp", addAddress: "Adresse hinzufügen", street: "Straße und Hausnummer", extended: "Adresszusatz", postal_code: "PLZ", city: "Ort", country: "Land", notFound: "Auf der Karte nicht gefunden", noBirthday: "Geburtstag entfernen", noYear: "Geht auch ohne Jahr.", mobile: "Mobil", home: "Privat", work: "Arbeit", main: "Haupt", other: "Andere", profile: "Profil", homePage: "Webseite", blog: "Blog", noType: "Ohne Label",
     photo: "Foto ändern", pick: "Vom Handy oder aus Google Fotos", pickHint: "Unter Android bietet die Bildauswahl auch Google Fotos an. Dort kannst du nach Personen suchen.",
     take: "Foto übernehmen", from: "Foto von {who}", removePhoto: "Foto entfernen", crop: "Verschieben und zoomen", zoom: "Zoom",
-    merge: "Zusammenführen", mergeWith: "Zusammenführen mit …", mergePick: "Wähle den Kontakt zum Zusammenführen", tidy: "Aufräumen", dup1: "1 mögliche Dublette", dups: "{n} mögliche Dubletten", ph1: "1 Fotovorschlag",
+    merge: "Zusammenführen", mergeWith: "Zusammenführen mit …", mergePick: "Wer ist dieselbe Person wie {who}?", mergeNote: "Kontakte aus demselben Konto werden zusammengeführt, aus verschiedenen Konten synchronisiert. Du siehst alles, bevor sich etwas ändert.", pickLike: "Ähnlich", pickAll: "Alle Kontakte", chosen: "Von dir ausgewählt", findTidy: "In Aufräumen suchen", tidy: "Aufräumen", dup1: "1 mögliche Dublette", dups: "{n} mögliche Dubletten", ph1: "1 Fotovorschlag",
     sure: "Sehr wahrscheinlich dieselbe Person", likely: "Vielleicht dieselbe Person", name: "Gleicher Name", similar_name: "Ähnlicher Name", phone: "Gleiche Telefonnummer", rEmail: "Gleiche E-Mail", rBirthday: "Gleicher Geburtstag",
     different: "Verschiedene Personen", check: "Vergleichen", whichName: "Welcher Name?", whichPhoto: "Welches Foto?", result: "Ergebnis", mergeNow: "{n} Kontakte zusammenführen", mergeHint: "Es geht nichts verloren: Alle Nummern, Adressen und Notizen wandern in einen Kontakt. Du kannst es später rückgängig machen.",
     undoTitle: "Rückgängig machen", undo: "Rückgängig", undoMerge: "Zusammengeführt", undoDelete: "Gelöscht", nothing: "Nichts aufzuräumen. Keine Dubletten gefunden.",
@@ -273,16 +273,19 @@ class ContactsPanel extends HTMLElement {
       + (this._sugOk ? this.accounts.filter((a) => a.can_edit && this.accounts.length > 1).map((a) => chip("m:" + a.entry_id, esc(this.tx("lacks", { who: this.who(a.entry_id) })))).join("") : "");
   }
   _hits() {
-    const words = fold(this.q).split(/\s+/).filter(Boolean), num = digits(this.q), f = this.filter;
+    const f = this.filter;
     return this.contacts.filter((c) => {
       if (f === "p" && c.photo) return false;
       if (f.startsWith("a:") && c.source.entry_id !== f.slice(2)) return false;
       if (f.startsWith("m:") && !this._without(c).some((a) => a.entry_id === f.slice(2))) return false;
       if (f.startsWith("l:") && !c.labels.includes(f.slice(2))) return false;
-      if (!words.length) return true;
-      c.find ||= fold([c.name, ...c.aliases, c.company, c.job_title, ...c.labels, ...c.emails.map((v) => v.value), ...c.addresses.map((v) => v.value)].join(" "));
-      return words.every((w) => c.find.includes(w)) || (num.length > 2 && !/\p{L}/u.test(this.q) && c.phones.some((p) => digits(p.value).includes(num)));
+      return this._match(c, this.q);
     });
+  }
+  _match(c, q) {
+    const words = fold(q).split(/\s+/).filter(Boolean), num = digits(q); if (!words.length) return true;
+    c.find ||= fold([c.name, ...c.aliases, c.company, c.job_title, ...c.labels, ...c.emails.map((v) => v.value), ...c.addresses.map((v) => v.value)].join(" "));
+    return words.every((w) => c.find.includes(w)) || (num.length > 2 && !/\p{L}/u.test(q) && c.phones.some((p) => digits(p.value).includes(num)));
   }
   _list() {
     if (!this.$rows) return; this._chips();
@@ -294,7 +297,7 @@ class ContactsPanel extends HTMLElement {
     if (this.state === "lost") return mid(this.tx("lost"), `<div class="btns" style="justify-content:center"><button class="btn" data-a="retry">${this.tx("retry")}</button></div>`);
     if (!this.accounts.length) return mid(this.tx("noAccount"));
     let hits = this._hits();
-    if (!this._pick && !this.filter.startsWith("a:")) {
+    if (!this.filter.startsWith("a:")) {
       // People in several accounts get one row: the contact from the user's own account, if it is there
       const seen = new Set(), all = new Set(hits.map(keyOf));
       hits = [...hits].sort((a, b) => this.mine(b) - this.mine(a)).filter((c) => { if (seen.has(keyOf(c))) return false; for (const o of this.joined(c)) if (all.has(keyOf(o))) seen.add(keyOf(o)); return true; });
@@ -304,7 +307,7 @@ class ContactsPanel extends HTMLElement {
     let last = "";
     this.$rows.innerHTML = hits.sort((a, b) => cmp(a.name, b.name)).map((c) => {
       const l = (fold(c.name)[0] || "#").toUpperCase(), g = /\p{L}/u.test(l) ? l : "#", h = g !== last ? `<div class="sec">${g}</div>` : ""; last = g;
-      return h + this.row(c, "open", !this._pick && !this.filter.startsWith("a:"));
+      return h + this.row(c, "open", !this.filter.startsWith("a:"));
     }).join("");
   }
   row(c, a, both) {
@@ -325,7 +328,7 @@ class ContactsPanel extends HTMLElement {
     if (this._dirty && !fromBack) return this._ask(this.tx("discard"), "", this.tx("yes"), () => { this._dirty = false; this._close(); });
     this._dirty = false; const v = this.view;
     if (!fromBack && v.back) return ["sync", "norm"].includes(v.back.n) && v.n !== v.back.n ? this._return(v.back) : this._go(v.back);
-    this._dialog(); this.view = { n: "none" }; this._show();
+    this._dialog(); this._tq = ""; this.view = { n: "none" }; this._show();
     this.$rows.querySelectorAll(".row.on").forEach((r) => r.classList.remove("on"));
     if (this._deep) { this._deep = false; history.back(); }
   }
@@ -335,7 +338,28 @@ class ContactsPanel extends HTMLElement {
     if (v.n === "none") { this.$pane.innerHTML = this.wide ? `<div class="mid">${icon("account-box-multiple-outline")}</div>` : ""; return; }
     this["_" + v.n + "View"](v);
   }
-  _top(right = "") { return `<div class="top bar"><button class="ib" data-a="close" aria-label="${this.tx("back")}">${icon("arrow-left")}</button><span style="flex:1"></span>${right}</div>`; }
+  _top(right = "", mid = "") { return `<div class="top bar"><button class="ib" data-a="close" aria-label="${this.tx("back")}">${icon("arrow-left")}</button>${mid || '<span style="flex:1"></span>'}${right}</div>`; }
+  // Choose who is the same person: from any account, the most similar ones first
+  _pickView(v) {
+    const c = this.get(v.k); if (!c) return this._close();
+    const own = new Set([c, ...this.joined(c)].map(keyOf)), words = (x) => fold([x.name, ...x.aliases].join(" ")).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2), mine = new Set(words(c)), cmp = new Intl.Collator(this._h.language).compare;
+    const all = this.contacts.filter((x) => !own.has(keyOf(x))).sort((a, b) => cmp(a.name, b.name)), near = (x) => words(x).filter((w) => mine.has(w)).length, like = all.filter(near).sort((a, b) => near(b) - near(a)).slice(0, 8);
+    this.$pane.innerHTML = this._top("", `<input class="find" type="search" enterkeyhint="search" autocomplete="off" placeholder="${this.tx("search")}" aria-label="${this.tx("search")}">`) + `<div class="in"><h2>${esc(this.tx("mergePick", { who: c.name }))}</h2><p class="note">${this.tx("mergeNote")}</p><div class="picks"></div></div>`;
+    const f = this.$pane.querySelector(".find"), rows = (l) => l.map((x) => this.row(x, "picked")).join("");
+    const fill = () => { const q = f.value.trim(), l = q ? all.filter((x) => this._match(x, q)) : []; this.$pane.querySelector(".picks").innerHTML = q ? rows(l) || `<p class="note">${this.tx("none")}</p>` : (like.length ? `<h2>${this.tx("pickLike")}</h2>${rows(like)}` : "") + `<h2>${this.tx("pickAll")}</h2>${rows(all)}`; };
+    f.oninput = fill; fill(); if (this.wide) f.focus({ preventScroll: true });
+  }
+  // From now on the two are listed under "Tidy up". Open them there right away.
+  async _link(a, b) {
+    if (!a || !b) return this._close();
+    const ids = [a.id, b.id], one = a.source.entry_id === b.source.entry_id;
+    if (!(await this._ws("link", { entry_id: a.source.entry_id, ids }))) return;
+    await this._suggest();
+    if (one) { this._go({ n: "tidy" }); return this._compare(a.source.entry_id, ids, { n: "tidy" }); }
+    const s = this.sug.accounts.find((g) => g.sides.every((x) => ids.includes(x.contact_id)));
+    if (s) return this._go({ n: "sync", s, back: { n: "tidy" } });
+    this._say(this.tx("alreadySame")); this._go({ n: "tidy" });
+  }
   _contactView(v) {
     const c = this.get(v.k); if (!c) return this._close();
     const a = this.account(c.source.entry_id), ed = a.can_edit, tel = c.phones[0]?.value, mail = (c.emails.find((e) => !isPayPal(e)) || c.emails[0])?.value, pp = this.paypal(c), ort = c.addresses[0]?.value, wa = this.wa((c.phones.find((p) => p.type === "mobile") || c.phones[0])?.value || ""), rel = this.related(c), same = [c, ...this.others(c)].sort((x, y) => this.mine(y) - this.mine(x));
@@ -572,16 +596,29 @@ class ContactsPanel extends HTMLElement {
   async _normLeave(v) { if (await this._ws("address_ignore", { entry_id: v.e, keys: v.l.filter((i) => !v.off.has(i.key)).map((i) => i.key) })) { await this._suggest(); v.web = null; this._show(); } }
   _tidyView() {
     const s = this.sug, R = { email: "rEmail", birthday: "rBirthday" };
-    this.$pane.innerHTML = this._top() + `<div class="in"><h2>${this.tx("tidy")}</h2>` + (s.duplicates.length || s.accounts.length || this._norm().some((x) => x.items.length) ? "" : this._sugOk ? `<p class="note">${this.tx("nothing")}</p>` : `<p class="note load" role="status"><span class="spin"></span>${this.tx("compares")}</p>`)
-      + (s.duplicates.length ? `<h2>${this.tx(s.duplicates.length > 1 ? "dups" : "dup1", { n: s.duplicates.length })}</h2>` : "") + s.duplicates.map((g, i) => { const l = g.ids.map((x) => this.get(g.entry_id + "/" + x)).filter(Boolean); return l.length < 2 ? "" : `<div class="card"><div class="why"><span>${this.tx(g.score > 1 ? "sure" : "likely")}</span>${g.reasons.map((r) => `<span>${this.tx(R[r] || r)}</span>`).join("")}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="compare" data-i="${i}">${this.tx("check")}</button><button class="btn" data-a="dismiss" data-i="${i}">${this.tx("different")}</button></div></div>`; }).join("")
+    // Suggestions can arrive while someone is typing.
+    const old = this.$pane.querySelector(".tfind"), typing = old && this.shadowRoot.activeElement === old && [old.selectionStart, old.selectionEnd];
+    const who = (l) => ` data-who="${esc(l.map(keyOf).join("|"))}"`, any = s.duplicates.length || s.accounts.length || s.undo.length || this._norm().length;
+    this.$pane.innerHTML = this._top("", any ? `<input class="find tfind" type="search" enterkeyhint="search" autocomplete="off" value="${esc(this._tq || "")}" placeholder="${this.tx("findTidy")}" aria-label="${this.tx("findTidy")}">` : "") + `<div class="in"><h2>${this.tx("tidy")}</h2><p class="note zero" hidden>${this.tx("none")}</p>` + (s.duplicates.length || s.accounts.length || this._norm().some((x) => x.items.length) ? "" : this._sugOk ? `<p class="note">${this.tx("nothing")}</p>` : `<p class="note load" role="status"><span class="spin"></span>${this.tx("compares")}</p>`)
+      + (s.duplicates.length ? `<h2>${this.tx(s.duplicates.length > 1 ? "dups" : "dup1", { n: s.duplicates.length })}</h2>` : "") + s.duplicates.map((g, i) => { const l = g.ids.map((x) => this.get(g.entry_id + "/" + x)).filter(Boolean); return l.length < 2 ? "" : `<div class="card"${who(l)}><div class="why"><span>${this.tx(g.score > 1 ? "sure" : "likely")}</span>${g.reasons.map((r) => `<span>${this.tx(R[r] || r)}</span>`).join("")}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="compare" data-i="${i}">${this.tx("check")}</button><button class="btn" data-a="dismiss" data-i="${i}">${this.tx("different")}</button></div></div>`; }).join("")
       + (s.accounts.length ? `<h2>${this.tx("acTitle")}</h2><p class="note">${this.tx("acHint")}</p>` + s.accounts.map((g, i) => {
         const l = g.sides.map((x) => this.get(x.entry_id + "/" + x.contact_id)).filter(Boolean); if (l.length < 2) return "";
         const other = Object.keys(g.differs || {}).map((f) => `<span>${esc(this.tx({ name: "pName", photo: "photoShort" }[f] || f))}: ${esc(this.tx("isDifferent"))}</span>`).join("");
         const lacks = other + g.sides.map((x) => { const k = Object.keys(x.missing).filter((f) => f !== "photo" || !x.newer_photo), who = this.who(x.entry_id); return (k.length ? `<span>${esc(this.tx("lacks", { who }))}: ${esc(k.map((f) => this.tx(f === "photo" ? "photoShort" : f)).join(", "))}</span>` : "") + (x.newer_photo ? `<span>${esc(this.tx("newPhoto", { who }))}</span>` : ""); }).join("");
-        return `<div class="card"><div class="why"><span>${this.tx(g.score > 1 ? "sure" : "likely")}</span>${lacks}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="sync" data-i="${i}">${this.tx("acCheck")}</button><button class="btn" data-a="keep" data-i="${i}">${this.tx("keep")}</button><button class="btn" data-a="notSame" data-i="${i}">${this.tx("different")}</button></div></div>`;
+        return `<div class="card"${who(l)}><div class="why"><span>${this.tx(g.reasons.includes("chosen") ? "chosen" : g.score > 1 ? "sure" : "likely")}</span>${lacks}</div>${l.map((c) => this.row(c, "openBack")).join("")}<div class="btns"><button class="btn p" data-a="sync" data-i="${i}">${this.tx("acCheck")}</button><button class="btn" data-a="keep" data-i="${i}">${this.tx("keep")}</button><button class="btn" data-a="notSame" data-i="${i}">${this.tx("different")}</button></div></div>`;
       }).join("") : "")
-      + this._norm().filter((x) => x.items.length || (x.incomplete && this.account(x.entry_id)?.address_search)).map((x) => `<h2>${this.tx(x.kind === "phones" ? "telTitle" : "normTitle")}</h2><div class="card"><div class="row" style="cursor:default">${icon(x.kind === "phones" ? "phone-check-outline" : "map-marker-check-outline")}<span class="t"><b class="wrap">${esc(this.who(x.entry_id))}</b><small class="wrap">${esc(x.items.length ? this.tx((x.kind === "phones" ? "tel" : "norm") + (x.items.length === 1 ? "1" : "N"), { n: x.items.length }) : this.tx("normWeb", { n: x.incomplete }))}</small></span><button class="btn p" data-a="norm" data-f="${x.kind}" data-e="${esc(x.entry_id)}">${this.tx("normOpen")}</button></div></div>`).join("")
-      + (s.undo.length ? `<h2>${this.tx("undoTitle")}</h2><div class="box">${s.undo.map((u) => `<div class="li"><span class="t">${esc([...new Set(u.names)].slice(0, 4).join(", ") + (new Set(u.names).size > 4 ? " " + this.tx("more", { n: new Set(u.names).size - 4 }) : ""))}<small>${this.tx({ merge: "undoMerge", addresses: "undoAdr", phones: "undoTel", sync: "undoSync" }[u.action] || "undoDelete")} · ${esc(new Date(u.time).toLocaleString(this._h.language, { dateStyle: "medium", timeStyle: "short" }))}</small></span><button class="btn" data-a="undo" data-u="${esc(u.id)}" data-e="${esc(u.entry_id)}">${this.tx("undo")}</button></div>`).join("")}</div>` : "") + "</div>";
+      + this._norm().filter((x) => x.items.length || (x.incomplete && this.account(x.entry_id)?.address_search)).map((x) => `<h2>${this.tx(x.kind === "phones" ? "telTitle" : "normTitle")}</h2><div class="card"${who(x.items.map((i) => this.get(x.entry_id + "/" + i.contact_id)).filter(Boolean))}><div class="row" style="cursor:default">${icon(x.kind === "phones" ? "phone-check-outline" : "map-marker-check-outline")}<span class="t"><b class="wrap">${esc(this.who(x.entry_id))}</b><small class="wrap">${esc(x.items.length ? this.tx((x.kind === "phones" ? "tel" : "norm") + (x.items.length === 1 ? "1" : "N"), { n: x.items.length }) : this.tx("normWeb", { n: x.incomplete }))}</small></span><button class="btn p" data-a="norm" data-f="${x.kind}" data-e="${esc(x.entry_id)}">${this.tx("normOpen")}</button></div></div>`).join("")
+      + (s.undo.length ? `<h2>${this.tx("undoTitle")}</h2><div class="box">${s.undo.map((u) => `<div class="li" data-names="${esc(u.names.join(" "))}"><span class="t">${esc([...new Set(u.names)].slice(0, 4).join(", ") + (new Set(u.names).size > 4 ? " " + this.tx("more", { n: new Set(u.names).size - 4 }) : ""))}<small>${this.tx({ merge: "undoMerge", addresses: "undoAdr", phones: "undoTel", sync: "undoSync" }[u.action] || "undoDelete")} · ${esc(new Date(u.time).toLocaleString(this._h.language, { dateStyle: "medium", timeStyle: "short" }))}</small></span><button class="btn" data-a="undo" data-u="${esc(u.id)}" data-e="${esc(u.entry_id)}">${this.tx("undo")}</button></div>`).join("")}</div>` : "") + "</div>";
+    const f = this.$pane.querySelector(".tfind"); if (!f) return;
+    // Hide what doesn't match, and headings with nothing left below them
+    const sift = () => {
+      const q = this._tq = f.value, words = fold(q).split(/\s+/).filter(Boolean), box = this.$pane.querySelector(".in"); let hits = 0;
+      for (const e of box.querySelectorAll("[data-who], [data-names]")) { e.hidden = words.length > 0 && !("names" in e.dataset ? words.every((w) => fold(e.dataset.names).includes(w)) : e.dataset.who.split("|").some((k) => { const c = this.get(k); return c && this._match(c, q); })); hits += !e.hidden; }
+      let head = [], full = false; const done = () => head.forEach((e) => { e.hidden = words.length > 0 && !full; });
+      for (const e of [...box.children].slice(2)) { if (e.tagName === "H2") { done(); head = [e]; full = false; } else if (e.matches(".note")) head.push(e); else { if (e.matches(".box")) e.hidden = ![...e.children].some((x) => !x.hidden); full ||= !e.hidden; } }
+      done(); box.querySelector(".zero").hidden = !words.length || hits > 0;
+    };
+    f.oninput = sift; sift(); if (typing) { f.focus({ preventScroll: true }); f.setSelectionRange(...typing); }
   }
   // What one account lacks, as single details that can be ticked
   _lack(m) { return Object.entries(m).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => ({ k, v: x })) : [{ k, v }])); }
@@ -605,7 +642,7 @@ class ContactsPanel extends HTMLElement {
       const free = [0, 1].filter((i) => can[1 - i]);
       // Prefer the fuller one, such as "Jane Doe" over "Jane". With only one direction left, nothing is overwritten unless chosen.
       const has = (i) => k !== "photo" && fold(two[i]).split(/\s+/).every((w) => fold(two[1 - i]).split(/\s+/).includes(w)), on = free.length < 2 ? "both" : has(own) ? 1 - own : own;
-      const text = (i) => (k === "photo" ? this.avatar({ name: l[i].name, photo: two[i] }, 52) : "") + `<span class="t">${k === "photo" ? "" : esc(two[i])}<small>${esc(this.who(l[i].source.entry_id))}</small></span>`;
+      const show = (i) => k === "birthday" ? this.date(two[i]) : two[i], text = (i) => (k === "photo" ? this.avatar({ name: l[i].name, photo: two[i] }, 52) : "") + `<span class="t">${k === "photo" ? "" : esc(show(i))}<small>${esc(this.who(l[i].source.entry_id))}</small></span>`;
       return `<h2>${esc(this.tx({ name: "pName", photo: "photoShort" }[k] || k))}</h2><p class="note">${this.tx("differs")}</p><div class="box">${free.map((i) => `<label class="li"><input type="radio" name="dif-${k}" value="${i}"${i === on ? " checked" : ""}>${text(i)}</label>`).join("")}<label class="li"><input type="radio" name="dif-${k}" value="both"${on === "both" ? " checked" : ""}><span class="t">${this.tx("both")}</span></label></div>`;
     }).join("");
   }
@@ -714,7 +751,6 @@ class ContactsPanel extends HTMLElement {
       case "filter": this.filter = this.filter === d.f ? "" : d.f; return this._list();
       case "open":
         if (this._dirty) return this._ask(this.tx("discard"), "", this.tx("yes"), () => { this._dirty = false; this._act("open", d); });
-        if (this._pick) { const p = this._pick; this._pick = null; this._list(); this.shadowRoot.querySelector(".find").placeholder = this.tx("search"); return d.k === p || this.get(d.k)?.source.entry_id !== p.split("/")[0] ? this._go({ n: "contact", k: d.k }) : this._compare(p.split("/")[0], [p, d.k].map((k) => k.slice(k.indexOf("/") + 1)), { n: "contact", k: p }); }
         return this._go({ n: "contact", k: d.k });
       case "openBack": return this._go({ n: "contact", k: d.k, back: { n: "tidy" } });
       case "close": return this._close();
@@ -749,11 +785,12 @@ class ContactsPanel extends HTMLElement {
       case "merge": { const r = await this._ws("merge", { entry_id: v.entry, ids: v.ids, seen: v.r.seen, name_from: v.name, ...(v.pic ? { photo_from: v.pic } : {}) }); if (r) { this._say(this.tx("merged")); this._openSoon(v.entry + "/" + r.contact_id); this._suggest(); } return; }
       case "sync": return this._go({ n: "sync", s: this.sug.accounts[d.i], back: { n: "tidy" } });
       case "keep": case "notSame": {
-        const s = this.sug.accounts[d.i], entry_id = s.sides.find((x) => Object.keys(x.missing).length).entry_id;
+        const s = this.sug.accounts[d.i], entry_id = s.sides.find((x) => this.account(x.entry_id).can_edit).entry_id;
         if (await (a === "keep" ? this._ws("ignore", { entry_id, key: s.ignore }) : this._ws("dismiss", { entry_id, ids: s.sides.map((x) => x.contact_id) }))) this._suggest(); return;
       }
       case "copy": return this._copy(v);
-      case "mergeWith": this._pick = v.k; this._close(); this._list(); { const f = this.shadowRoot.querySelector(".find"); f.placeholder = this.tx("mergePick"); f.focus(); this._say(this.tx("mergePick"), 4000); } return;
+      case "mergeWith": return this._go({ n: "pick", k: v.k, back: v });
+      case "picked": return this._link(this.get(v.k), this.get(d.k));
       case "undo": if (await this._ws("undo", { entry_id: d.e, backup_id: d.u })) { this._say(this.tx("undone")); this._suggest(); } return;
       case "askDelete": return this._ask(this.tx("askDelete", { who: c.name }), this.tx("askDeleteHint"), this.tx("remove"), async () => { if (await this._ws("delete", { entry_id: c.source.entry_id, contact_id: c.id })) { this._say(this.tx("deleted")); if (this.view.k === v.k) this._close(); this._suggest(); } });
       case "photo": return this._photoDialog(c);

@@ -15,7 +15,7 @@ Your Google contacts in Home Assistant, from one or more Google accounts, in syn
 - **PayPal**: label an email address as PayPal, or add a PayPal.Me link, and pay the person from their page. A PayPal.Me link opens the person directly. PayPal has no such link for email addresses, so the address is copied for you to paste
 - **Social profiles and links**
 - **Photos**: choose one from your device, crop it, or take over the photo another connected account has of the same person
-- **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one
+- **Merging duplicates**: suggestions based on names, phone numbers, emails and birthdays, with a preview of the result. You decide on each one. **Merge with …** on a contact lets you choose the other one yourself, from any account
 - **Comparing accounts**: when two accounts have the same person, see what each one lacks and where they differ, choose what is right, and make both the same with one tap. Short names such as Bill and William are recognized. That includes a photo one of them is missing, and one that was replaced in the other account: the newer photo is suggested, and nothing changes until you confirm it. If one account shows the photo that the person chose for their Google account, you decide which one both should have. Relationships are included if both people are in both accounts. Notes and labels stay private
 - **Address suggestions** while typing, from your other contacts and, if you turn it on, from OpenStreetMap
 - **Moving together**: when you change an address, related people can get the new one as well

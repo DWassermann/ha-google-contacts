@@ -40,8 +40,13 @@
       window.calls.push(message);
       await new Promise((done) => setTimeout(done, window.delay));
       const command = message.type.split("/")[1];
-      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: [], photos: [], accounts: window.pairs || [], undo: [], addresses: window.addresses || [], phones: window.phones || [] };
+      if (command === "suggestions") return { same: window.same || [], identical: window.identical || [], duplicates: window.dups || [], photos: [], accounts: window.pairs || [], undo: window.undo || [], addresses: window.addresses || [], phones: window.phones || [] };
       if (window.fail === command) throw { code: "google_error", message: "no" };
+      if (command === "link") {
+        const sides = message.ids.map((id) => window.contacts.find((c) => c.id === id)).map((c) => ({ entry_id: c.source.entry_id, contact_id: c.id, missing: c.source.entry_id === "a" ? { company: "Beispiel GmbH" } : {}, newer_photo: false }));
+        if (sides[0].entry_id === sides[1].entry_id) window.dups = [{ entry_id: "a", ids: message.ids, score: 2, reasons: ["chosen"] }]; else window.pairs = [{ score: 2, reasons: ["chosen"], differs: {}, ignore: "x", sides }];
+      }
+      if (command === "merge_preview") return { contact: window.contacts.find((c) => c.id === message.ids[0]), photos: [], seen: {} };
       if (command === "address_search") return window.online;
       if (command === "address_complete") return window.completed;
       if (command === "address_apply") return { done: new Set(message.items.map((i) => i.contact_id)).size, skipped: 0 };
